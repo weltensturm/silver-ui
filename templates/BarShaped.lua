@@ -6,14 +6,18 @@ Addon.Templates = Addon.Templates or {}
 
 local LQT = Addon.LQT
 local Script = LQT.Script
+local Hook = LQT.Hook
+local SELF = LQT.SELF
 local PARENT = LQT.PARENT
 local Frame = LQT.Frame
 local Texture = LQT.Texture
 local MaskTexture = LQT.MaskTexture
+local StatusBar = LQT.StatusBar
+local UnitEvent = LQT.UnitEvent
 
 
 
-Addon.Templates.BarShaped = Frame {
+Addon.Templates.BarShapedMidnightBroke = Frame {
     value = 0,
     valueMax = 0,
     maskAspect = 4096 / 64,
@@ -69,13 +73,13 @@ Addon.Templates.BarShaped = Frame {
         .TOP:TOP()
         .BOTTOM:BOTTOM()
         .LEFT:LEFT()
-        :Texture('Interface/AddOns/silver-ui/art/hp-sharp', 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE'),
+        :Texture('Interface/AddOns/SilverUI/art/hp-sharp-solid', 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE'),
 
     MaskRight = MaskTexture
         .TOP:TOP()
         .BOTTOM:BOTTOM()
         .RIGHT:RIGHT()
-        :Texture('Interface/AddOns/silver-ui/art/hp-sharp', 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE'),
+        :Texture('Interface/AddOns/SilverUI/art/hp-sharp-solid', 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE'),
 
     Bar = Texture
         -- .TOPLEFT:TOPLEFT(-4, 0)
@@ -87,9 +91,9 @@ Addon.Templates.BarShaped = Frame {
         -- :Texture 'Interface/BUTTONS/GreyscaleRamp64'
         -- :Texture 'Interface/TARGETINGFRAME/UI-StatusBar'
         -- :Texture 'Interface/BUTTONS/UI-Listbox-Highlight2'
-        -- :Texture 'Interface/AddOns/silver-ui/art/bar'
-        :Texture 'Interface/AddOns/silver-ui/art/bar-bright'
-        :TexCoord(0.3, 0.7, 0.1, 0.9)
+        -- :Texture 'Interface/AddOns/SilverUI/art/bar'
+        :Texture 'Interface/AddOns/SilverUI/art/bar-bright'
+        -- :TexCoord(0.3, 0.7, 0.1, 0.9)
         :DrawLayer('ARTWORK', 2)
         :AddMaskTexture(PARENT.MaskLeft)
         :AddMaskTexture(PARENT.MaskRight),

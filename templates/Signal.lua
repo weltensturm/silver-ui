@@ -2,7 +2,7 @@
 local Addon = select(2, ...)
 
 
-local DataEventMt = {
+local SignalMt = {
     lqtKeyCompile = function(self, cb)
         return function(widget)
             self:Hook(function(...) cb(widget, ...) end)
@@ -10,20 +10,20 @@ local DataEventMt = {
     end,
     __index = {
         Get = function(self)
-            return self[0]
+            return self[1]
         end,
         Set = function(self, value)
-            self[0] = value
-            for i=1, #self do
+            self[1] = value
+            for i=2, #self do
                 self[i](value)
             end
         end,
         Hook = function(self, fn)
             table.insert(self, fn)
-            fn(self[0])
+            fn(self[1])
         end,
         Unhook = function(self, fn)
-            for i=#self, 1, -1 do
+            for i=#self, 2, -1 do
                 if self[i] == fn then
                     table.remove(self, i)
                 end
@@ -31,13 +31,13 @@ local DataEventMt = {
         end
     },
     __call = function(self, value)
-        self[0] = value
-        for i=1, #self do
+        self[1] = value
+        for i=2, #self do
             self[i](value)
         end
     end
 }
 
-function Addon.DataEvent(default)
-    return setmetatable({ default }, DataEventMt)
+function Addon.Signal(default)
+    return setmetatable({ default }, SignalMt)
 end

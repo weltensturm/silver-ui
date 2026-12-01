@@ -25,8 +25,8 @@ local function PixelSizeT(roundWidth, roundHeight)
             local pixelToUnit = 768.0 / select(2, GetPhysicalScreenSize()) / self:GetEffectiveScale()
             OrigSetSize(
                 self,
-                roundWidth(width/pixelToUnit)*pixelToUnit,
-                roundHeight(height/pixelToUnit)*pixelToUnit
+                math.max(1, roundWidth(width/pixelToUnit))*pixelToUnit,
+                math.max(1, roundHeight(height/pixelToUnit))*pixelToUnit
             )
             TARGETSIZE[self][1] = width
             TARGETSIZE[self][2] = height
@@ -34,13 +34,13 @@ local function PixelSizeT(roundWidth, roundHeight)
 
         [Override.SetWidth] = function(self, orig, width)
             local pixelToUnit = 768.0 / select(2, GetPhysicalScreenSize()) / self:GetEffectiveScale()
-            orig(self, roundWidth(width/pixelToUnit)*pixelToUnit)
+            orig(self, math.max(1, roundWidth(width/pixelToUnit))*pixelToUnit)
             TARGETSIZE[self][1] = width
         end,
 
         [Override.SetHeight] = function(self, orig, height)
             local pixelToUnit = 768.0 / select(2, GetPhysicalScreenSize()) / self:GetEffectiveScale()
-            orig(self, roundHeight(height/pixelToUnit)*pixelToUnit)
+            orig(self, math.max(1, roundHeight(height/pixelToUnit))*pixelToUnit)
             TARGETSIZE[self][2] = height
         end,
 
@@ -50,9 +50,6 @@ local function PixelSizeT(roundWidth, roundHeight)
             if not HOOKED[self] then
                 HOOKED[self] = hookedFrame
                 hookedFrame:HookScript('OnSizeChanged', function(_self, w, h)
-                    if self:GetEffectiveScale() < 0.3 then
-                        return -- otherwise width or height gets set to 0 -> no more events
-                    end
                     if TARGETSIZE[self][1] then
                         self:SetWidth(TARGETSIZE[self][1])
                     end

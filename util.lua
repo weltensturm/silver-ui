@@ -56,16 +56,29 @@ end
 
 local UnitEffectiveLevel = UnitEffectiveLevel or UnitLevel
 
-function util.HealthDynamicScale(unit)
+
+local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+
+
+function util.HealthDynamicScale(unit, healthScale)
+    if not healthScale then
+        healthScale = 1
+    end
     local healthMax = UnitHealthMax(unit)
     local diminish = max(1,  UnitEffectiveLevel("player") - UnitLevel(unit) - 9)
     diminish = diminish + (max(1, GetNumGroupMembers()) - 1)
     if UnitLevel(unit) < 0 or UnitIsPlayer(unit) or UnitIsPVP(unit) then
         diminish = 1
     end
-    -- if not IsRetail and not UnitIsPlayer(unit) then
-    --     diminish = diminish / math.max(1, 1+(UnitLevel(unit) - UnitEffectiveLevel("player"))/10)
-    -- end
-    local x =  healthMax / UnitHealthMax("player") / diminish / 1.75
-    return max(0.02, (1.0 - 1 / (x + 1)) * 4)
+    if not IsRetail and not UnitIsPlayer(unit) then
+        diminish = diminish / 5
+    end
+    if not IsRetail and UnitIsPlayer(unit) and healthMax <= 100 then
+        healthMax = UnitHealthMax('player')
+    end
+    if C_PlayerInfo and C_PlayerInfo.GetContentDifficultyCreatureForPlayer then
+        diminish = diminish / sqrt(1 + C_PlayerInfo.GetContentDifficultyCreatureForPlayer(unit))
+    end
+    local x =  healthMax / UnitHealthMax("player") / diminish / 7 * healthScale
+    return max(0.02, (1.0 - 1 / (x + 1)) * 8)
 end

@@ -13,22 +13,16 @@ local MaskTexture = LQT.MaskTexture
 local FontString = LQT.FontString
 
 
-local load
+---@class SilverUI.Modules.MenuBar: SilverUI.Module
+local Module = Addon:Module 'Menu Bar'
 
-local _, db = SilverUI.Storage {
-    name = 'Menu Bar',
-    character = {
-        enabled = true
-    },
-    onload = function(account, character)
-        if character.enabled then
-            load()
-        end
-    end
+Module:Profiles {
+    Default = {
+        enabled = true,
+    }
 }
 
-
-SilverUI.Settings 'Menu Bar' {
+Module:SettingsUI {
 
     Frame:Size(4, 4),
 
@@ -39,14 +33,46 @@ SilverUI.Settings 'Menu Bar' {
 
     Addon.CheckBox
         :Label 'Enable'
-        :Get(function(self) return db.enabled end)
-        :Set(function(self, value) db.enabled = value end),
+        :Get(function(self) return Module.profile.enabled end)
+        :Set(function(self, value) Module.profile.enabled = value end),
 
 }
 
-
 local alpha = 0.1
 local alphaTarget = 0
+
+function Module:OnLoad()
+    if self.profile.enabled then
+        local doUpdate = false
+
+        if BagsBar then
+            hooksecurefunc(BagsBar, 'Layout', function() doUpdate = true end)
+        end
+
+        self.topMenu = self.TopMenu.new()
+
+        Frame {
+            [Event.PLAYER_ENTERING_WORLD] = function()
+                doUpdate = true
+            end,
+            [Script.OnUpdate] = function(self, dt)
+                if doUpdate then
+                    doUpdate = false
+                    Module:UpdateMenuBar()
+                end
+
+                if alpha ~= alphaTarget then
+                    local sign = alpha >= alphaTarget and -1 or 1
+                    alpha = math.min(1, math.max(0, alpha + sign * dt*5))
+                    local anim = math.sqrt(alpha)
+                    Module.topMenu:SetAlpha(anim)
+                end
+            end
+        }
+            .new()
+    end
+end
+
 
 local AlphaHooks = Style {
     [Script.OnEnter] = function() alphaTarget = 1 end,
@@ -56,7 +82,7 @@ local AlphaHooks = Style {
 local scale = UIParent:GetEffectiveScale()
 
 
-local TopMenu = Frame { AlphaHooks }
+Module.TopMenu = Frame { AlphaHooks }
     .TOPLEFT:TOPLEFT(UIParent)
     .TOPRIGHT:TOPRIGHT(UIParent)
     :Height(24)
@@ -69,8 +95,6 @@ local TopMenu = Frame { AlphaHooks }
         :Texture 'Interface/Common/ShadowOverlay-Top'
         :Height(80)
 }
-    .new()
-
 
 local ICON_SIZE = 32
 
@@ -78,9 +102,11 @@ local ICON_SIZE = 32
 local MenuButton = Style { AlphaHooks }
     :ClearAllPoints()
     :Size(ICON_SIZE, ICON_SIZE)
-    :Parent(TopMenu)
     :HitRectInsets(0, 0, 0, 0)
 {
+    function(self)
+        self:SetParent(Module.topMenu)
+    end,
     [Script.OnEnter] = function(self)
         self.Hover.Bg:Show()
     end,
@@ -122,7 +148,9 @@ local LAYOUT_LEFT = {
     TalentMicroButton,
     SpellbookMicroButton,
     PlayerSpellsMicroButton,
+    ProfessionMicroButton,
     SEPARATOR,
+    LegacyMicroButton,
     AchievementMicroButton,
     CollectionsMicroButton,
     SEPARATOR,
@@ -131,6 +159,7 @@ local LAYOUT_LEFT = {
     LFGMicroButton,
     GuildMicroButton,
     QuickJoinToastButton or SocialsMicroButton,
+    FriendsMicroButton,
     PVPMicroButton,
 }
 
@@ -155,7 +184,7 @@ local function layout()
         elseif LAYOUT_LEFT[i] then
             local frame = LAYOUT_LEFT[i]
             frame:ClearAllPoints()
-            frame:SetPoint('TOPLEFT', TopMenu, 'TOPLEFT', x, -2)
+            frame:SetPoint('TOPLEFT', Module.topMenu, 'TOPLEFT', x, -2)
             x = x + frame:GetWidth()
         end
     end
@@ -167,33 +196,32 @@ local function layout()
         elseif LAYOUT_RIGHT[i] then
             local frame = LAYOUT_RIGHT[i]
             frame:ClearAllPoints()
-            frame:SetPoint('TOPRIGHT', TopMenu, 'TOPRIGHT', -x, -2)
+            frame:SetPoint('TOPRIGHT', Module.topMenu, 'TOPRIGHT', -x, -2)
             x = x + frame:GetWidth()
         end
     end
 end
 
 
-local style = function()
+function Module:UpdateMenuBar()
 
     Style {
         ['.MicroButtonAndBagsBar'] = Style:Hide()
-    }.apply(MainMenuBar)
+    }.apply(MicroMenu or MainMenuBar)
 
     AlphaHooks
-        .TOPLEFT:TOPLEFT(TopMenu, 4, -2)
+        .TOPLEFT:TOPLEFT(self.topMenu, 4, -2)
         :Height(26)
         -- :Width(QuestLogMicroButton.ButtonText:GetWidth() + ICON_SIZE)
         :HitRectInsets(0, 0, 0, 0)
-        :NormalTexture 'Interface/QUESTFRAME/AutoQuest'
-        :HighlightTexture 'Interface/QUESTFRAME/AutoQuest'
-        :PushedTexture 'Interface/QUESTFRAME/AutoQuest'
-        :Parent(TopMenu)
+        :NormalTexture 'Interface/AddOns/SilverUI/art/icons/blizzard-quest-shield'
+        :HighlightTexture 'Interface/AddOns/SilverUI/art/icons/blizzard-quest-shield'
+        :PushedTexture 'Interface/AddOns/SilverUI/art/icons/blizzard-quest-shield'
+        :Parent(self.topMenu)
     {
         ['@Texture'] = Style
-            .TOPLEFT:TOPLEFT(1, -1)
-            :Size(24, 28)
-            :SetTexCoord(0.1, 0.5, 0.05, 0.5),
+            .TOPLEFT:TOPLEFT(-1, -1)
+            :Size(28, 28),
         ButtonText = FontString
             .LEFT:LEFT(24, 0)
             :Font('FONTS/FRIZQT__.ttf', 12)
@@ -212,12 +240,32 @@ local style = function()
             :Width(0.75/scale),
     }.apply(CharacterMicroButton)
 
-    MenuButton {
-        ['@Texture'] = Style:SetTexCoord(0.1, 0.9, 0.4, 1)
+    local _, class, _ = UnitClass('player')
+
+    MenuButton
+        --:NormalTexture 'Interface/SPELLBOOK/Spellbook-Icon'
+        --:HighlightTexture 'Interface/SPELLBOOK/Spellbook-Icon'
+        --:PushedTexture 'Interface/SPELLBOOK/Spellbook-Icon'
+        :NormalTexture('Interface/ICONS/ClassIcon_' .. class)
+        :HighlightTexture('Interface/ICONS/ClassIcon_' .. class)
+        :PushedTexture('Interface/ICONS/ClassIcon_' .. class)
+    {
+        --['@Texture'] = IsRetail and Style:TexCoord(0.1, 0.9, 0.1, 0.9)
+        --                         or Style:TexCoord(0.1, 0.9, 0.1, 0.4)
     }.apply(PlayerSpellsMicroButton or TalentMicroButton)
 
     if SpellbookMicroButton then
-        MenuButton.apply(SpellbookMicroButton)
+        MenuButton
+            :NormalTexture 'Interface/SPELLBOOK/Spellbook-Icon'
+            :HighlightTexture 'Interface/SPELLBOOK/Spellbook-Icon'
+            :PushedTexture 'Interface/SPELLBOOK/Spellbook-Icon'
+        .apply(SpellbookMicroButton)
+    end
+
+    if ProfessionMicroButton then
+        MenuButton {
+            ['@Texture'] = Style:SetTexCoord(0.1, 0.9, 0.2, 0.8)
+        }.apply(ProfessionMicroButton)
     end
 
     if AchievementMicroButton then
@@ -264,6 +312,12 @@ local style = function()
         ['@Texture'] = Style:TexCoord(0.1, 0.9, 0.1, 0.9):Texture(FriendsFrameIcon:GetTexture())
     }(QuickJoinToastButton or SocialsMicroButton)
 
+    if FriendsMicroButton then -- classic
+        MenuButton {
+            ['@Texture'] = Style:TexCoord(0.1, 0.9, 0.1, 0.9):Texture(FriendsFrameIcon:GetTexture())
+        }(FriendsMicroButton)
+    end
+
     if PVPMicroButton then
         MenuButton {
             ['@texture'] = Style:TexCoord(0.03,0.64,0,0.6)
@@ -279,6 +333,8 @@ local style = function()
     end
 
     if StoreMicroButton then
+        StoreMicroButton:UnregisterAllEvents()
+        StoreMicroButton:SetParent(UIParent)
         Style.BOTTOMLEFT:TOPLEFT(UIParent)(StoreMicroButton)
     end
 
@@ -301,31 +357,3 @@ local style = function()
 end
 
 
-load = function()
-    local doUpdate = false
-
-
-    if BagsBar then
-        hooksecurefunc(BagsBar, 'Layout', function() doUpdate = true end)
-    end
-
-    Frame {
-        [Event.PLAYER_ENTERING_WORLD] = function()
-            doUpdate = true
-        end,
-        [Script.OnUpdate] = function(self, dt)
-            if doUpdate then
-                doUpdate = false
-                style()
-            end
-
-            if alpha ~= alphaTarget then
-                local sign = alpha >= alphaTarget and -1 or 1
-                alpha = math.min(1, math.max(0, alpha + sign * dt*5))
-                local anim = math.sqrt(alpha)
-                TopMenu:SetAlpha(anim)
-            end
-        end
-    }
-        .new()
-end

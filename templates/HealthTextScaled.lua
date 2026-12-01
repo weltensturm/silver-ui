@@ -120,7 +120,7 @@ Addon.Templates.HealthTextScaled = Frame { LQT.UnitEventBase, PixelSizex2 }
         .TOP:TOP()
         -- :Font('Fonts/ARIALN.TTF', 11, '')
         :Font('Fonts/FRIZQT__.ttf', 11, '')
-        -- :Font('Interface/AddOns/silver-ui/Fonts/iosevka-regular.ttf', 11, '')
+        -- :Font('Interface/AddOns/SilverUI/Fonts/iosevka-regular.ttf', 11, '')
         :ShadowColor(0, 0, 0, 0.7)
         :ShadowOffset(1, -1)
 

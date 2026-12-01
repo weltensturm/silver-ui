@@ -13,26 +13,18 @@ local Texture = LQT.Texture
 local FontString = LQT.FontString
 local MaskTexture = LQT.MaskTexture
 
-local load
-
-
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 
+---@class SilverUI.Modules.Minimap: SilverUI.Module
+local Module = Addon:Module 'Minimap'
 
-local _, db = SilverUI.Storage {
-    name = 'Minimap',
-    character = {
+Module:Profiles {
+    Default = {
         enabled = true
-    },
-    onload = function(account, character)
-        if character.enabled then
-            load()
-        end
-    end
+    }
 }
 
-
-SilverUI.Settings 'Minimap' {
+Module:SettingsUI {
 
     Frame:Size(4, 4),
 
@@ -51,10 +43,10 @@ SilverUI.Settings 'Minimap' {
         :HitRectInsets(-4, -100, -4, -4)
     {
         function(self)
-            self:SetChecked(db.enabled)
+            self:SetChecked(Module.profile.enabled)
         end,
         [Script.OnClick] = function(self)
-            db.enabled = self:GetChecked()
+            Module.profile.enabled = self:GetChecked()
         end,
         Label = FontString
             .LEFT:RIGHT()
@@ -83,19 +75,20 @@ local MAP_INSET_MASK = -4.5
 
 
 local StyleMinimapCluster = Style:Size(200, 200) {
-    ['.MinimapBorderTop'] = Hide,
+    [':MinimapBorderTop'] = Hide,
     ['.MinimapBorder'] = Hide,
     ['.BorderTop'] = Style.TOP:TOP(MinimapCluster, 0, -17) {
         ['@Texture'] = Hide
     },
-    ['.ZoneTextButton'] = Style { AlphaHooks }
+    ['.ZoneTextButton, :MinimapZoneTextButton'] = Style { AlphaHooks }
         .TOP:TOP(Minimap, 0, -8-MAP_INSET)
         :FrameStrata('HIGH')
         :Width(150)
     {
         ['@FontString'] = Style
             :JustifyH 'CENTER'
-            :AllPoints(PARENT)
+            :AllPoints(PARENT),
+        ['@Texture'] = Style:Hide():Texture '',
     },
     ['.Tracking'] = Style
         .CENTER:LEFT(Minimap, 5, -5)
@@ -111,11 +104,14 @@ local StyleMinimapCluster = Style:Size(200, 200) {
     ['.MiniMapTrackingBackground'] = Style:Texture '',
 
     ['.MinimapContainer'] = Style
-        :AllPoints(PARENT),
+        :AllPoints(PARENT)
+    {
+        ['@Frame'] = Style:Hide(),
+    },
 
-    ['.MinimapContainer > .Minimap, .Minimap'] = Style { AlphaHooks }
+    ['.MinimapContainer > .Minimap, :Minimap'] = Style { AlphaHooks }
         :Size(195, 195)
-        :MaskTexture 'Interface/AddOns/silver-ui/art/circle'
+        :MaskTexture 'Interface/AddOns/SilverUI/art/circle'
     {
         IsRetail and Style.CENTER:CENTER() or Style.TOPRIGHT:TOPRIGHT(-20, -20),
 
@@ -154,14 +150,14 @@ local StyleMinimapCluster = Style:Size(200, 200) {
         BgOuter = Texture
             .TOPLEFT:TOPLEFT(-1.5, 1.5)
             .BOTTOMRIGHT:BOTTOMRIGHT(1.5, -1.5)
-            :Texture 'Interface/AddOns/silver-ui/art/circle'
+            :Texture 'Interface/AddOns/SilverUI/art/circle'
             :DrawLayer 'BACKGROUND'
             :VertexColor(0, 0, 0, 1),
 
         Bg = Texture
             .TOPLEFT:TOPLEFT(-1, 1)
             .BOTTOMRIGHT:BOTTOMRIGHT(1, -1)
-            :Texture 'Interface/AddOns/silver-ui/art/circle'
+            :Texture 'Interface/AddOns/SilverUI/art/circle'
             :DrawLayer 'BACKGROUND'
             :VertexColor(0.15, 0.1, 0.1, 0.8),
 
@@ -185,7 +181,7 @@ local StyleMinimapCluster = Style:Size(200, 200) {
         },
 
         ZoneBackgroundMask = MaskTexture
-            :Texture 'Interface/AddOns/silver-ui/art/circle'
+            :Texture 'Interface/AddOns/SilverUI/art/circle'
             .TOPLEFT:TOPLEFT(4+MAP_INSET_MASK, -4-MAP_INSET_MASK)
             .BOTTOMRIGHT:BOTTOMRIGHT(-4-MAP_INSET_MASK, 4+MAP_INSET_MASK),
 
@@ -210,7 +206,7 @@ local StyleMinimapCluster = Style:Size(200, 200) {
             :Reverse(true)
             :CooldownDuration(1)
             :Rotation(math.rad(180*1.035))
-            :SwipeTexture 'Interface/AddOns/silver-ui/art/circle'
+            :SwipeTexture 'Interface/AddOns/SilverUI/art/circle'
             -- :SwipeColor(0.2, 1, 0.5, 1)
             :SwipeColor(1, 1, 1, 1)
             :FrameStrata('BACKGROUND', 1)
@@ -222,7 +218,10 @@ local StyleMinimapCluster = Style:Size(200, 200) {
             end,
             [Event.PLAYER_ENTERING_WORLD] = function(self)
                 self:SetCooldown(GetTime() - UnitXP('player')/UnitXPMax('player')*0.964, 1)
-            end
+            end,
+            [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
+                self:SetCooldown(GetTime() - 0.964, 1)
+            end,
         },
 
         XPanim = Cooldown
@@ -230,7 +229,7 @@ local StyleMinimapCluster = Style:Size(200, 200) {
             .TOPLEFT:TOPLEFT(-3.5, 3.5)
             .BOTTOMRIGHT:BOTTOMRIGHT(3.5, -3.5)
             :Rotation(math.rad(180*1.035))
-            :SwipeTexture 'Interface/AddOns/silver-ui/art/circle'
+            :SwipeTexture 'Interface/AddOns/SilverUI/art/circle'
             :SwipeColor(0.3, 0.3, 0.3, 1)
             :FrameStrata('BACKGROUND', 2)
             :HideCountdownNumbers(true)
@@ -239,13 +238,13 @@ local StyleMinimapCluster = Style:Size(200, 200) {
             :Pause()
         {
             progress = 0,
-            target = 0,
-            start = GetTime(),
+            target = 1,
+            start = GetTime() - 9999,
             [Event.PLAYER_XP_UPDATE] = function(self)
                 self.target = UnitXP('player')/math.max(UnitXPMax('player'), 1)
                 self.start = GetTime()
             end,
-            [Event.PLAYER_ENTERING_WORLD] = function(self)
+            [Event.ENABLE_XP_GAIN] = function(self)
                 self.progress = 0
                 self.target = UnitXP('player')/math.max(UnitXPMax('player'), 1)
                 self.start = GetTime() - 2.14
@@ -256,10 +255,16 @@ local StyleMinimapCluster = Style:Size(200, 200) {
                     self:SetCooldown(GetTime() - math.min(self.progress, 1)*0.965, 1)
                     self:Pause()
                 end
+            end,
+            [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
+                self.progress = 0;
             end
         },
 
-        Level = Frame.CENTER:BOTTOM(0, MAP_INSET) {
+        Level = Frame
+            .CENTER:BOTTOM(Minimap, 0, -MAP_INSET)
+            :Size(25, 25)
+        {
             [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
                 self.Text:SetText(new)
             end,
@@ -274,11 +279,24 @@ local StyleMinimapCluster = Style:Size(200, 200) {
             },
             BgFrame = Frame:FrameStrata 'BACKGROUND' {
                 Bg = Texture
-                    :Texture 'Interface/AddOns/silver-ui/art/circle'
+                    :Texture 'Interface/AddOns/SilverUI/art/circle'
                     :Size(22, 22)
                     .CENTER:BOTTOM(Minimap, 0, 3-MAP_INSET)
                     :VertexColor(0, 0, 0, 0.5)
-            }
+            },
+            [Script.OnEnter] = function(self)
+                if GameTooltip:IsForbidden() then return end
+                GameTooltip:SetOwner(self, 'ANCHOR_LEFT')
+                local xp = UnitXP('player')
+                local xpNext = UnitXPMax('player')
+                GameTooltip:AddLine(xp .. '/' .. xpNext .. ' XP')
+                GameTooltip:Show()
+            end,
+            [Script.OnLeave] = function(self)
+                if GameTooltip:IsOwned(self) then
+                    GameTooltip:Hide()
+                end
+            end,
         }
     }
 
@@ -290,7 +308,16 @@ local libDbIcons = {}
 local once = false
 
 
-load = function()
+function Module:OnLoad()
+    if not self.profile.enabled then return end
+
+    if StatusTrackingBarManager then
+        -- XP/rep bars
+        hooksecurefunc(StatusTrackingBarManager, 'UpdateBarsShown', function()
+            StatusTrackingBarManager:Hide()
+        end)
+    end
+
     Frame {
         [Script.OnUpdate] = function(self, dt)
             if alpha ~= alphaTarget then
@@ -330,12 +357,23 @@ load = function()
                 end
             end
 
-            Style.TOP:BOTTOM(Minimap, 0, -12):Scale(0.75)(UIWidgetTopCenterContainerFrame)
-
-            if WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE then
-                MinimapCluster:ClearAllPoints()
-                MinimapCluster:SetPoint('TOPRIGHT', UIParent, 'TOPRIGHT', 0, -15)
+            for _, child in pairs({ Minimap:GetChildren() }) do
+                local name = child:GetName()
+                if name and name:match("MinimapButton$") then
+                    AlphaHooks(child)
+                    table.insert(libDbIcons, child)
+                end
             end
+
+            Style
+                .TOP:BOTTOM(Minimap, 0, -12)
+                :Scale(0.75)
+                .apply(UIWidgetTopCenterContainerFrame)
+
+            -- if WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE then
+            --     MinimapCluster:ClearAllPoints()
+            --     MinimapCluster:SetPoint('TOPRIGHT', UIParent, 'TOPRIGHT', 0, -15)
+            -- end
 
             StyleMinimapCluster(MinimapCluster)
 

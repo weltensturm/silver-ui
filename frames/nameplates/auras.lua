@@ -4,18 +4,28 @@ local Addon = select(2, ...)
 
 Addon.Nameplates = Addon.Nameplates or {}
 
+-- TODO: merge with units/Auras.lua
 
 local LQT = Addon.LQT
 local Override = LQT.Override
 local Hook = LQT.Hook
 local Script = LQT.Script
 local PARENT = LQT.PARENT
+local Style = LQT.Style
 local Frame = LQT.Frame
 local FontString = LQT.FontString
 local MaskTexture = LQT.MaskTexture
 local Texture = LQT.Texture
 local Animation = LQT.Animation
 local AnimationGroup = LQT.AnimationGroup
+local Cooldown = LQT.Cooldown
+
+
+local function AuraFilterFromType(type)
+    return
+        (type == "Buff" or type == "TempEnchant") and "HELPFUL"
+        or (type == "Debuff" or type == "DeadlyDebuff") and "HARMFUL"
+end
 
 
 local Aura = Frame
@@ -27,7 +37,7 @@ local Aura = Frame
         :AllPoints(PARENT)
         :TexelSnappingBias(0)
         :SnapToPixelGrid(false)
-        :Texture 'Interface/AddOns/silver-ui/art/circle',
+        :Texture 'Interface/AddOns/SilverUI/art/circle',
 
     Texture = Texture
         :AllPoints(PARENT)
@@ -41,14 +51,23 @@ local Aura = Frame
         :SnapToPixelGrid(false)
         :TexelSnappingBias(0)
         :DrawLayer('OVERLAY', 0)
-        :Texture 'Interface/AddOns/silver-ui/art/ring-thick',
+        :Texture 'Interface/AddOns/SilverUI/art/ring-thick',
+
+    Shadow = Texture
+        .TOPLEFT(-0.5, 0.5)
+        .BOTTOMRIGHT(0.5, -0.5)
+        :SnapToPixelGrid(false)
+        :TexelSnappingBias(0)
+        :DrawLayer('OVERLAY', -1)
+        :VertexColor(0, 0, 0, 0.3)
+        :Texture 'Interface/AddOns/SilverUI/art/ring-thick',
 
     SecondsHand = Texture
         .TOPLEFT:TOPLEFT(-10, 10)
         .BOTTOMRIGHT:BOTTOMRIGHT(10, -10)
         :SnapToPixelGrid(false)
         :TexelSnappingBias(0)
-        :Texture 'Interface/AddOns/silver-ui/art/edge'
+        :Texture 'Interface/AddOns/SilverUI/art/edge'
         :DrawLayer('OVERLAY', 1)
     {
         Animation = AnimationGroup {
@@ -98,14 +117,22 @@ local Aura = Frame
         end
         self.SecondsHand.Animation:Restart(true)
 		if GameTooltip:IsOwned(self) then
-            GameTooltip:SetUnitAura(self.unit, self.aura.index, self.filter);
+            if self.aura.isHelpful then
+                GameTooltip:SetUnitBuffByAuraInstanceID(self.unit, self.aura.auraInstanceID)
+            else
+                GameTooltip:SetUnitDebuffByAuraInstanceID(self.unit, self.aura.auraInstanceID)
+            end
         end
     end,
 
     [Script.OnEnter] = function(self)
         if GameTooltip:IsForbidden() then return end
         GameTooltip:SetOwner(self, 'ANCHOR_RIGHT');
-        GameTooltip:SetUnitAura(self.unit, self.aura.index, self.filter);
+        if self.aura.isHelpful then
+            GameTooltip:SetUnitBuffByAuraInstanceID(self.unit, self.aura.auraInstanceID)
+        else
+            GameTooltip:SetUnitDebuffByAuraInstanceID(self.unit, self.aura.auraInstanceID)
+        end
     end,
     [Script.OnLeave] = function(self)
         if GameTooltip:IsForbidden() then return end
@@ -114,9 +141,56 @@ local Aura = Frame
 }
 
 
+local Aura = Style
+    :Size(10, 10)
+    :FlattensRenderLayers(true)
+{
+    Icon = Texture
+        .CENTER:CENTER()
+        :Size(10, 10)
+        :TexCoord(0.1, 0.9, 0.1, 0.9),
+    Cooldown = Cooldown
+        .CENTER:CENTER()
+        :DrawBling(false)
+        :HideCountdownNumbers(true)
+        :DrawEdge(true)
+        :Reverse(true),
+    Stacks = FontString
+        .BOTTOMRIGHT:BOTTOMRIGHT(1.5, -1)
+        :Font('Fonts/ARIALN.ttf', 8, 'OUTLINE')
+        :DrawLayer('OVERLAY', 2)
+        :ShadowOffset(1, -1),
+}
+
+local function AuraInitializer(frame)
+    Aura.apply(frame)
+    frame:SetApplicationCount(frame.Stacks, {})
+    frame:SetIcon(frame.Icon)
+    frame:SetDurationCooldown(frame.Cooldown)
+end
+
+Addon.Nameplates.Auras = Style
+    .basewidget(function(parent, globalName)
+        return CreateFrame('AuraContainer', globalName, parent, 'CustomAuraContainerTemplate')
+    end)
+    :AddAuraGroup('1', '', {initializeFrame=AuraInitializer})
+    :AuraGroupFilterString('1', 'HARMFUL|PLAYER')
+    -- :AuraGroupLayout('1', { elementSpacing = 4, lineSpacing = 4 })
+    -- :AuraGroupCandidateFilters(key, group[2])
+    :FlowLayoutAnchorPoint('TOPLEFT')
+    :FlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Down)
+    :AuraGroupMaxFrameCount('1', 99)
+{
+    SetEventUnit = function(self, unit)
+        self:SetUnit(unit)
+    end
+}
+
+
+
 local AuraBin = Addon.util.LIFO()
 
-Addon.Nameplates.Auras = Frame { Addon.Templates.AuraTracker } {
+Addon.Nameplates.AurasMidnightBroke = Frame { Addon.Templates.AuraTracker } {
 
     buffs = {},
     debuffs = {},
@@ -127,10 +201,10 @@ Addon.Nameplates.Auras = Frame { Addon.Templates.AuraTracker } {
 
     Layout = function(self)
         for i=1, #self.buffs do
-            self.buffs[i]:SetPoint('LEFT', self, 'CENTER', (i-0.33)*14, 24)
+            self.buffs[i]:SetPoint('LEFT', self, 'CENTER', (i-0.33)*14, -12)
         end
         for i=1, #self.debuffs do
-            self.debuffs[i]:SetPoint('RIGHT', self, 'CENTER', -(i-0.33)*14, 24)
+            self.debuffs[i]:SetPoint('RIGHT', self, 'CENTER', -(i-0.33)*14, -12)
         end
     end,
 
@@ -140,7 +214,7 @@ Addon.Nameplates.Auras = Frame { Addon.Templates.AuraTracker } {
         self.buffs[#self.buffs+1] = frame
         frame:SetAura(self.unit, aura)
         frame:ClearAllPoints()
-        frame:SetPoint('LEFT', self, 'CENTER', (#self.buffs-0.33)*14, 24)
+        frame:SetPoint('LEFT', self, 'CENTER', (#self.buffs-0.33)*14, -12)
     end,
 
     AddDebuff = function(self, aura)
@@ -149,13 +223,13 @@ Addon.Nameplates.Auras = Frame { Addon.Templates.AuraTracker } {
         self.debuffs[#self.debuffs+1] = frame
         frame:SetAura(self.unit, aura)
         frame:ClearAllPoints()
-        frame:SetPoint('RIGHT', self, 'CENTER', -(#self.debuffs-0.33)*14, 24)
+        frame:SetPoint('RIGHT', self, 'CENTER', -(#self.debuffs-0.33)*14, -12)
     end,
 
     [Hook.AuraAdd] = function(self, instance, aura)
         if aura.isHelpful and aura.isStealable then
             self:AddBuff(aura)
-        elseif aura.isHarmful and aura.source == 'player' then
+        elseif aura.isHarmful and aura.sourceUnit == 'player' then
             self:AddDebuff(aura)
         end
     end,

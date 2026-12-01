@@ -15,14 +15,12 @@ local PARENT = LQT.PARENT
 local Frame = LQT.Frame
 local FontString = LQT.FontString
 local Texture = LQT.Texture
+local StatusBar = LQT.StatusBar
 
 
 Addon.Templates.CastSparkOnly = Frame { LQT.UnitEventBase }
     :IgnoreParentAlpha(true)
 {
-
-    startTime = 0,
-    endTime = 0,
 
     [Hook.SetEventUnit] = function(self, unit)
         self.unit = unit
@@ -45,20 +43,23 @@ Addon.Templates.CastSparkOnly = Frame { LQT.UnitEventBase }
         if casting or channeling then
             self.Text:SetText(text)
             self.Bar:Show()
-            if notInterruptible then
-                self.Text:SetTextColor(1, 0.5, 0.5, 1)
-                self.Bar.Spark:SetVertexColor(1, 0.2, 0.2, 1)
-            else
-                self.Text:SetTextColor(1, 1, 1, 1)
-                self.Bar.Spark:SetVertexColor(1, 1, 1, 1)
-            end
-            self.startTime = startTimeMS/1000
-            self.endTime = endTimeMS/1000
-            self.channeling = channeling
+            self.Text:SetVertexColorFromBoolean(
+                notInterruptible,
+                {r=1, g=0.5, b=0.5, a=1},
+                {r=1, g=1, b=0, a=1}
+            )
+            self.Bar.Spark:SetVertexColorFromBoolean(
+                notInterruptible,
+                {r=1, g=0.2, b=0.2, a=1},
+                {r=1, g=1, b=1, a=1}
+            )
+            self.Bar:SetReverseFill(channeling and true or false)
+            self.Bar:SetMinMaxValues(startTimeMS, endTimeMS)
             self:SetAlpha(1)
+            self.endTime = GetTime() + 999999
         else
-            self.Bar:Hide()
-            self.Bar:SetWidth(1)
+            -- self.Bar:Hide()
+            -- self.Bar:SetWidth(1)
             self.endTime = GetTime()
         end
 
@@ -80,26 +81,25 @@ Addon.Templates.CastSparkOnly = Frame { LQT.UnitEventBase }
         if self:GetAlpha() == 0 then return end
         local time = GetTime()
         if self.Bar:IsShown() then
-            local progress = (time - self.startTime)/(self.endTime - self.startTime)
-            if self.channeling then
-                self.Bar:SetWidth(1 + (1 - progress) * self:GetWidth())
-            else
-                self.Bar:SetWidth(1 + progress * self:GetWidth())
-            end
+            self.Bar:SetValue(time * 1000)
         end
         self:SetAlpha(1 - Clamp((time - self.endTime)*2, 0, 1)^2)
     end,
 
-    Bar = Frame
-        .TOPLEFT:TOPLEFT(-1, 0)
-        .BOTTOMLEFT:BOTTOMLEFT(-1, 0)
-        :Hide()
+    Bar = StatusBar
+        :AllPoints()
+        :StatusBarTexture 'Interface/CastingBar/UI-CastingBar-Spark'
+        :StatusBarColor(1, 1, 1, 0)
     {
         Spark = Texture
-            .CENTER:RIGHT()
             :Size(7, 14)
             :Texture 'Interface/CastingBar/UI-CastingBar-Spark'
             :BlendMode 'ADD'
+        {
+            function(self)
+                self:SetPoint('CENTER', self:GetParent():GetStatusBarTexture(), 'RIGHT')
+            end
+        }
     },
     Text = FontString
         .TOP:CENTER()

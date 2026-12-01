@@ -10,13 +10,13 @@ local Style = LQT.Style
 ---@class Addon.Templates
 Addon.Templates = Addon.Templates or {}
 
+local ADD = 1
+local KEEP = 2
+local UPDATE = 3
+local REMOVE = 4
 
-local function CheckUnitAuras(self, unit)
-    local ADD = 1
-    local KEEP = 2
-    local UPDATE = 3
-    local REMOVE = 4
 
+local function FullUpdate(self, unit)
     for k, _ in pairs(self.aurasTracked) do
         self.aurasTracked[k] = REMOVE
     end
@@ -26,18 +26,7 @@ local function CheckUnitAuras(self, unit)
             local info = C_UnitAuras.GetAuraDataByIndex(unit, i, filter)
             if info then
                 if self.aurasTracked[info.auraInstanceID] then
-                    local current = self.aurasData[info.auraInstanceID]
-                    if
-                        current.icon ~= info.icon
-                        or current.applications ~= (info.charges or 0)
-                        or current.duration ~= info.duration
-                        or current.expirationTime ~= info.expirationTime
-                    then
-                        self.aurasTracked[info.auraInstanceID] = UPDATE
-                        self.aurasData[info.auraInstanceID] = info
-                    else
-                        self.aurasTracked[info.auraInstanceID] = KEEP
-                    end
+                    self.aurasTracked[info.auraInstanceID] = KEEP
                 else
                     self.aurasTracked[info.auraInstanceID] = ADD
                     self.aurasData[info.auraInstanceID] = info
@@ -51,16 +40,33 @@ local function CheckUnitAuras(self, unit)
     for instance, action in pairs(self.aurasTracked) do
         if action == ADD then
             self:AuraAdd(instance, self.aurasData[instance])
-        elseif action == UPDATE then
-            self:AuraUpdate(instance, self.aurasData[instance])
         elseif action == REMOVE then
             self:AuraRemove(instance, self.aurasData[instance])
             self.aurasTracked[instance] = nil
-            self.aurasData[instance] = nil
         end
     end
 end
 
+
+---@param updateInfo UnitAuraUpdateInfo
+local function Update(self, unit, updateInfo)
+    if not updateInfo or updateInfo.isFullUpdate then
+        FullUpdate(self, unit)
+        return
+    end
+    for _, aura in pairs(updateInfo.addedAuras or {}) do
+        self.aurasTracked[aura.auraInstanceID] = KEEP
+        self:AuraAdd(aura.auraInstanceID, aura)
+    end
+    for _, id in pairs(updateInfo.removedAuraInstanceIDs or {}) do
+        self.aurasTracked[id] = REMOVE
+        self:AuraRemove(id)
+    end
+    for _, id in pairs(updateInfo.updatedAuraInstanceIDs or {}) do
+        local aura = C_UnitAuras.GetAuraDataByAuraInstanceID(unit, id)
+        self:AuraUpdate(id, aura)
+    end
+end
 
 
 Addon.Templates.AuraTracker = Style { LQT.UnitEventBase } {
@@ -72,7 +78,7 @@ Addon.Templates.AuraTracker = Style { LQT.UnitEventBase } {
     aurasTracked = {},
     aurasData = {},
 
-    [UnitEvent.UNIT_AURA] = CheckUnitAuras,
-    [Hook.SetEventUnit] = CheckUnitAuras
+    [UnitEvent.UNIT_AURA] = Update,
+    [Hook.SetEventUnit] = FullUpdate
 
 }

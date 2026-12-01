@@ -14,6 +14,9 @@ local Texture = LQT.Texture
 local Frame = LQT.Frame
 
 
+local globalNextOption
+
+
 local WIDTH = 420
 local MIN_HEIGHT = 150
 
@@ -38,7 +41,7 @@ local CORNER_TO_VEC = {
     CENTER = { 0, 0 }
 }
 
-function CornerOffset(self, x, y)
+local function CornerOffset(self, x, y)
     local from, parent, to, _, _ = self:GetPoint()
     if not to then return end
     local offset = CORNER_TO_VEC[to]
@@ -68,7 +71,7 @@ local function Strip(self, ...)
 end
 
 
-function FitToChildren(self)
+local function FitToChildren(self)
     local height = 0
     local parent_top = self:GetTop()
     if parent_top then
@@ -95,10 +98,12 @@ local function InlineListLayout(selection, filter, margin)
                 if previous_match then
                     local anchor = select(2, element:GetPoint())
                     -- print('PREVIOUS', element:GetName() or element:GetObjectType(), '->', previous_match:GetName() or previous_match:GetObjectType())
-                    element:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, -(anchor:GetBottom() - previous_match:GetBottom()) - margin.inner)
-                    previous_match = nil
-                    before = nil
-                    after = nil
+                    if anchor then -- TODO: find out why null in cata/mop
+                        element:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, -(anchor:GetBottom() - previous_match:GetBottom()) - margin.inner)
+                        previous_match = nil
+                        before = nil
+                        after = nil
+                    end
                 elseif previous_match and not after then
                     after = element
                 end
@@ -109,9 +114,12 @@ local function InlineListLayout(selection, filter, margin)
                 if previous_match or before then
                     local anchor = select(2, element:GetPoint())
                     -- print('ANCHOR', element:GetName() or element:GetObjectType(), '->', (previous_match or before):GetName() or (previous_match or before):GetObjectType())
-                    element:ClearAllPoints()
-                    element:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT', 0, -(anchor:GetBottom() - (previous_match or before):GetBottom()) - margin.inner)
-                    previous_match = element
+                    if anchor then
+                        element:ClearAllPoints()
+                        element:SetPoint('TOPLEFT', anchor, 'BOTTOMLEFT',
+                                         0, -(anchor:GetBottom() - (previous_match or before):GetBottom()) - margin.inner)
+                        previous_match = element
+                    end
                 else
                     before = element
                 end
@@ -148,8 +156,8 @@ end
 
 
 local StyleQuestInfoRewardsFrame = Style {
-    ['.QuestInfoRewardsFrame'] = Style {
-        ['.:Button'] = Style
+    [':QuestInfoRewardsFrame'] = Style {
+        ['@Button'] = Style
             .filter(function(self) return not self.PortraitFrame end)
             :Size(200, 20)
             :HitRectInsets(0, 0, 0, 0)
@@ -173,10 +181,10 @@ local StyleQuestInfoRewardsFrame = Style {
                 QuestInfoItemHighlight:Hide()
             end,
 
-            ['.:Texture'] = Style:Hide(),
+            ['@Texture'] = Style:Hide(),
 
             ['.Name'] = Style
-                .TOPLEFT:TOPLEFT(0, -2)
+                .TOPLEFT:TOPLEFT(24, -2)
                 .RIGHT:RIGHT(PARENT:GetParent(), -20, 0),
 
             ['.Icon'] = Style
@@ -184,7 +192,7 @@ local StyleQuestInfoRewardsFrame = Style {
                 :Size(20, 20)
                 .TOPLEFT:TOPLEFT(),
 
-            ['.:FontString'] = Style
+            ['@FontString'] = Style
                 :Size(180, 20)
                 :TextColor(0.1, 0, 0, 1)
                 :ShadowOffset(0, 0)
@@ -252,8 +260,8 @@ local StyleItemTextFrame = Style {
     end,
 
     ['.\0:\0@Texture'] = Hide,
-    ['.ItemTextFramePageBg'] = Hide,
-    ['.PortraitBorderTexture'] = Hide,
+    [':ItemTextFramePageBg'] = Hide,
+    ['.SilverUI > .PortraitBorderTexture'] = Hide,
     [':ItemTextMaterial*'] = Style:Texture '',
 
     ['.TitleText, .ItemTextTitleText'] = Style
@@ -268,7 +276,14 @@ local StyleItemTextFrame = Style {
         .BOTTOMLEFT:BOTTOMLEFT(15, 10),
 
     [':ItemTextNextPageButton'] = Style
-        .BOTTOMRIGHT:BOTTOMRIGHT(-15, 10),
+        .BOTTOMRIGHT:BOTTOMRIGHT(-15, 10)
+    {
+        function(self)
+            if self:IsVisible() and not globalNextOption then
+                 globalNextOption = self
+             end
+         end
+    },
 
     [':ItemTextCurrentPage'] = Style
         .BOTTOM:BOTTOM(0, 20),
@@ -282,7 +297,7 @@ local StyleItemTextFrame = Style {
         ['@Frame'] = Style
             :Width(WIDTH-20)
         {
-            ['.SimpleHTML'] = Style
+            ['@SimpleHTML'] = Style
                 :Width(WIDTH-20)
                 .TOPLEFT:TOPLEFT(10, -10)
             {
@@ -301,9 +316,13 @@ local StyleItemTextFrame = Style {
 local StyleWindow = Style {
 
     ['.\0:\0@Texture'] = Style:Texture '',
+    [':GossipFrame*@Texture'] = Style:Texture '',
+    [':QuestFrame*@Texture'] = Style:Texture '',
+    [':ItemText*@Texture'] = Style:Texture '',
     ['.\0:*Background*@Texture'] = Style:Texture '',
+    [':QuestFrame*Panel > @Texture'] = Style:Texture '',
 
-    ['.*FramePortrait'] = Style
+    [':*FramePortrait'] = Style
         .LEFT:TOPLEFT(4, -7)
         :Size(65, 65),
         -- :DrawLayer 'ARTWORK',
@@ -332,6 +351,15 @@ local StyleWindow = Style {
             :AllPoints(PARENT)
     },
 
+    ['.TitleText'] = Style -- MoP i guess?
+        .TOPLEFT:TOPLEFT(80, -13)
+        .TOPRIGHT:TOPRIGHT(-10, -13)
+        :Height(14)
+        :TextColor(1, 1, 1, 1)
+        :ShadowColor(0, 0, 0, 1)
+        :ShadowOffset(1, -1)
+        :JustifyH 'LEFT',
+
     ['.GreetingPanel'] = Style:AllPoints(),
 
     -- Frame'.ScrollBoxAnchor'
@@ -351,6 +379,13 @@ local StyleWindow = Style {
             .TOPLEFT:TOPLEFT()
             .TOPRIGHT:TOPRIGHT()
         {
+            ['@Button'] = Style {
+                function(self)
+                    if self:IsVisible() and not globalNextOption then
+                        globalNextOption = self
+                    end
+                end
+            },
             ['.*'] = Style
                 :Width(WIDTH-40)
             {
@@ -372,51 +407,57 @@ local StyleWindow = Style {
         },
     },
 
-    PortraitBorderTexture = Texture
-        :DrawLayer 'OVERLAY'
-        :Texture 'Interface/MINIMAP/UI-MINIMAP-BORDER'
-        :TexCoord(0, 1, 0.11, 1)
-    {
-        function(self)
-            local parent = self:GetParent()
-            local portrait = query(parent, '.*FramePortrait, .PortraitContainer > .portrait')[1]
-            self:ClearAllPoints()
-            self:SetPoint('TOPLEFT', portrait, 'TOPLEFT', -49, 4)
-            self:SetPoint('BOTTOMRIGHT', portrait, 'BOTTOMRIGHT', 10, -41)
-        end,
-    },
+    SilverUI = Frame:AllPoints() {
+       PortraitBorderTexture = Texture
+            .TOPRIGHT:TOPRIGHT()
+            :DrawLayer 'OVERLAY'
+            :Texture 'Interface/MINIMAP/UI-MINIMAP-BORDER'
+            :TexCoord(0, 1, 0.11, 1)
+        {
+            function(self)
+                local parent = self:GetParent():GetParent()
+                local portrait = query(parent, '.PortraitContainer > .portrait, :*FramePortrait')[1]
+                assert(portrait ~= self)
+                self:ClearAllPoints()
+                self:SetPoint('TOPLEFT', portrait, 'TOPLEFT', -49, 4)
+                self:SetPoint('BOTTOMRIGHT', portrait, 'BOTTOMRIGHT', 10, -41)
+            end,
+        },
 
-    NameBackground = Texture
-        :DrawLayer('ARTWORK', -1)
-        :Texture 'Interface/Common/ShadowOverlay-Corner'
-        :VertexColor(1, 1, 1, 0.5)
-        .TOPLEFT:TOPLEFT(5, -4.5)
-        :Size(410, 30),
+        NameBackground = Texture
+            :DrawLayer('ARTWORK', -1)
+            :Texture 'Interface/Common/ShadowOverlay-Corner'
+            :VertexColor(1, 1, 1, 0.5)
+            .TOPLEFT:TOPLEFT(5, -4.5)
+            :Size(410, 30),
 
-    NameBorder = Texture
-        :DrawLayer('ARTWORK', -2)
-        :Texture 'Interface/Common/ShadowOverlay-Left'
-        :VertexColor(1, 1, 1, 1)
-        :Size(410, 1.2)
-    {
-        function(self, parent)
-            if parent then
-                self:SetPoint("TOPLEFT", parent.NameBackground, "BOTTOMLEFT")
+        NameBorder = Texture
+            :DrawLayer('ARTWORK', -2)
+            :Texture 'Interface/Common/ShadowOverlay-Left'
+            :VertexColor(1, 1, 1, 1)
+            :Size(410, 1.2)
+        {
+            function(self, parent)
+                if parent then
+                    self:SetPoint("TOPLEFT", parent.NameBackground, "BOTTOMLEFT")
+                end
             end
-        end
-    },
-
+        },
+    }
 }
 
 
 local StyleQuestInfoItemHighlight = Style {
-    [':Texture'] = Style
+    ['@Texture'] = Style
         :SetSize(360, 15)
         --:SetTexture('Interface/QUESTFRAME/UI-QuestLogTitleHighlight')
         :SetTexture('Interface/FriendsFrame/UI-FriendsFrame-HighlightBar')
         :SetVertexColor(1, 1, 1, 0.3)
         -- :SetTexCoord(0, 1, 0, 1)
 }
+
+
+local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 
 
 local function StyleAll()
@@ -449,6 +490,7 @@ local function StyleAll()
         }(window)
 
         local conversationBtnHeight = {}
+        globalNextOption = nil
         for frame in query(window, '@Frame').filter(byVisible) do
             for btn in query(frame, '@Button') do
                 if btn:GetName() then
@@ -457,6 +499,9 @@ local function StyleAll()
                 elseif btn:IsVisible() and btn == frame.GoodbyeButton then
                     CornerOffset(btn, 10, 10)
                 elseif btn:IsVisible() then
+                    if not globalNextOption then
+                        globalNextOption = btn
+                    end
                     btn:GetFontString():SetWidth(WIDTH-45)
                     btn:SetWidth(WIDTH-40)
                     btn:SetHeight(btn:GetFontString():GetHeight() + 2)
@@ -473,9 +518,15 @@ local function StyleAll()
             height = height + scroll:GetHeight()+20
         end
 
-        query(window, '@Frame > @Texture')
-            .filter(function(t) return t ~= (window.PortraitContainer or {}).portrait end)
-            :Hide()
+        -- query(window, '@Frame > @Texture')
+        --     .filter(function(t)
+        --         if IsRetail then
+        --             return t ~= (window.PortraitContainer or {}).portrait
+        --         else
+        --             return t ~= QuestFramePortrait and t ~= (window.PortraitContainer or {}).portrait
+        --         end
+        --     end)
+        --     :Hide()
 
         if window == ItemTextFrame then
             StyleItemTextFrame(window)
@@ -501,33 +552,38 @@ local function StyleAll()
 
             container:ClearAllPoints()
             container:SetPoint('TOPLEFT', window, 'TOPLEFT', 10, -40)
-            query(container, '.Slider > @Texture'):SetTexture '':SetAtlas ''
-            query(container, '.Slider > @Button'):ClearAllPoints():SetPoint('BOTTOM', UIParent, 'TOP')
+            query(container, '@Slider > @Texture'):SetTexture '':SetAtlas ''
+            query(container, '@Slider > @Button'):ClearAllPoints():SetPoint('BOTTOM', UIParent, 'TOP')
 
             for content in query(container, '@Frame').filter(byVisible) do
-                -- Style
-                --     :Width(WIDTH-20)
-                -- {
-                --     function(self)
-                --         self:SetScript('OnSizeChanged', nil)
-                --     end,
-                --     ['.QuestProgressItem#'] = Style
-                --         :Size(200, 20)
-                --     {
-                --         ['.QuestProgressItem#NameFrame, .QuestInfoRewardsFrameQuestInfoItem#NameFrame'] = Style:Hide(),
-                --         ['.Texture'] = Style:Size(20, 20),
-                --         ['.FontString'] = Style
-                --             :Size(180, 20)
-                --             :TextColor(0, 0, 0, 1)
-                --             :ShadowOffset(0, 0),
-                --         ['.QuestProgressItem#Count'] = Style
-                --             :TextColor(1, 1, 1)
-                --             :JustifyH 'CENTER'
-                --             .TOPLEFT:TOPLEFT(PARENT.Icon, -10, -7)
-                --             .BOTTOMRIGHT:BOTTOMRIGHT(PARENT.Icon, 10, -7)
-                --     }
-                -- }(content)
-                InlineListLayout(query(content, '.*'), ':QuestProgressItem#', { left=10, inner=5, after=10 })
+                Style
+                    :Width(WIDTH-20)
+                {
+                    function(self)
+                        self:SetScript('OnSizeChanged', nil)
+                    end,
+                    -- [':QuestProgressItem#, :QuestInfoRewardsFrame > :QuestInfoRewardsFrameQuestInfoItem#'] = Style
+                    --     :Size(200, 20)
+                    -- {
+                    --     ['.NameFrame'] = Style:Hide(),
+                    --     ['@Texture'] = Style:Size(20, 20),
+                    --     ['@FontString'] = Style
+                    --         :Size(180, 20)
+                    --         :TextColor(0, 0, 0, 1)
+                    --         :ShadowOffset(0, 0),
+                    --     ['.Count'] = Style
+                    --         :TextColor(1, 1, 1)
+                    --         :JustifyH 'CENTER'
+                    --         .TOPLEFT:TOPLEFT(PARENT.Icon, -10, -7)
+                    --         .BOTTOMRIGHT:BOTTOMRIGHT(PARENT.Icon, 10, -7)
+                    -- }
+                }(content)
+
+                if content == QuestProgressScrollChildFrame then
+                    InlineListLayout(query(content, '.*'), ':QuestProgressItem#', { left=10, inner=5, after=10 })
+                else
+                    InlineListLayout(query(QuestInfoRewardsFrame, '.*'), ':QuestInfoRewardsFrameQuestInfoItem#', { left=10, inner=5, after=10 })
+                end
 
                 StyleQuestInfoItemHighlight(QuestInfoItemHighlight)
 
@@ -552,7 +608,7 @@ local function StyleAll()
                 height = content:GetHeight()
             end
             if container == QuestDetailScrollFrame and QuestInfoRewardsFrame:IsVisible() then
-                height = height - QuestInfoRewardsFrame:GetHeight() - 1
+                height = container:GetTop() - QuestInfoRewardsFrame:GetTop()
             end
             container:SetHeight(height)
 
@@ -566,6 +622,18 @@ local function StyleAll()
         end
 
         window:SetHeight(math.max(MIN_HEIGHT, height+70+additionalHeight))
+
+        if not globalNextOption then
+            for _, btn in ipairs {
+                QuestFrameCompleteQuestButton,
+                QuestFrameCompleteButton,
+                QuestFrameAcceptButton,
+            } do
+                if btn:IsVisible() then
+                    globalNextOption = btn
+                end
+            end
+        end
 
         Style {
             BackgroundOverlay = Texture
@@ -618,9 +686,17 @@ Frame {
     [Event.QUEST_FINISHED] = update,
     [Event.QUEST_GREETING] = update,
     [Event.QUEST_PROGRESS] = update,
+    [Event.QUEST_LOG_UPDATE] = update,
     [Event.QUEST_ITEM_UPDATE] = update,
     [Event.ITEM_TEXT_BEGIN] = update,
     [Event.ITEM_TEXT_READY] = update,
+
+    [Event.PLAYER_SOFT_TARGET_INTERACTION] = function()
+        if globalNextOption and globalNextOption:IsVisible() then
+            print(globalNextOption:GetDebugName())
+            globalNextOption:Click()
+        end
+    end,
 
     [Script.OnUpdate] = function()
         if doUpdate then

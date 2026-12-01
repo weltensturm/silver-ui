@@ -11,7 +11,7 @@ local Style = LQT.Style
 
 
 Addon.Templates.ActionButton = Style
-    .constructor(function(parent, globalName, ...)
+    .basewidget(function(parent, globalName, ...)
         local frame = CreateFrame('Button', globalName, parent, 'SecureActionButtonTemplate, SecureHandlerStateTemplate')
         return frame
     end)

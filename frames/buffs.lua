@@ -16,23 +16,19 @@ local FontString = LQT.FontString
 
 local PixelSize = Addon.Templates.PixelSize
 
-local load
+local MailFrame = MiniMapMailFrame or MinimapCluster.IndicatorFrame.MailFrame
+local QueueStatusButton = QueueStatusButton or MiniMapLFGFrame
 
+---@class SilverUI.Modules.BuffFrame: SilverUI.Module
+local Module = Addon:Module 'Buff Frame [broken]'
 
-local _, db = SilverUI.Storage {
-    name = 'Buff Frame',
-    character = {
-        enabled = true
-    },
-    onload = function(account, character)
-        if character.enabled then
-            load()
-        end
-    end
+Module:Profiles {
+    Default = {
+        enabled = false
+    }
 }
 
-
-SilverUI.Settings 'Buff Frame' {
+Module:SettingsUI {
 
     Frame:Size(4, 4),
 
@@ -43,20 +39,46 @@ SilverUI.Settings 'Buff Frame' {
 
     Addon.CheckBox
         :Label 'Enable'
-        :Get(function(self) return db.enabled end)
-        :Set(function(self, value) db.enabled = value end),
+        :Get(function(self) return Module.profile.enabled end)
+        :Set(function(self, value) Module.profile.enabled = value end),
 
 }
 
+function Module:OnLoad()
+    if self.profile.enabled then
+        local system = self.BuffSystem.new()
+        SilverUI.BuffSystem = system
 
-local MailFrame = MiniMapMailFrame or MinimapCluster.IndicatorFrame.MailFrame
+        if QueueStatusButton then
+            hooksecurefunc(QueueStatusFrame, 'Update', function() system:updateLfg() end)
+        end
 
+        if MiniMapMailFrame_UpdatePosition then
+            hooksecurefunc('MiniMapMailFrame_UpdatePosition', function() system:updateMail() end)
+        end
+
+        -- hooksecurefunc('UIParent_UpdateTopFramePositions', function() system:updatePoints() end)
+        -- hooksecurefunc('UIParent_ManageFramePositions', function() system:updatePoints() end)
+
+        if BuffFrame.UpdateGridLayout then
+            hooksecurefunc(BuffFrame, 'UpdateGridLayout', function(self, buttonInfo, expanded)
+                system:updatePoints()
+            end)
+        end
+
+        if BuffFrame_UpdateAllBuffAnchors then -- classic
+            hooksecurefunc('BuffFrame_UpdateAllBuffAnchors', function(self, _, _)
+                system:updatePoints()
+            end)
+        end
+    end
+end
 
 local StyleMailIcon = Style { PixelSize }
     :Size(32, 32)
 {
-    ['.MiniMapMailBorder'] = Style:Hide(),
-    ['.MiniMapMailIcon'] = Style
+    [':MiniMapMailBorder'] = Style:Texture '',
+    [':MiniMapMailIcon'] = Style
         :AllPoints()
         :Texture 'Interface/Icons/INV_Letter_15',
     ['.Icon'] = Style
@@ -133,6 +155,9 @@ local StyleBuffIcon = Style { PixelSize }
         .CENTER:CENTER()
         :Size(30, 30),
 
+    ['.TempEnchantBorder'] = Style:Texture '',
+    [':TempEnchant#Border'] = Style:Texture '',
+
     Mask = MaskTexture
         .TOPLEFT:TOPLEFT(-7, 7)
         .BOTTOMRIGHT:BOTTOMRIGHT(7, -7)
@@ -190,7 +215,7 @@ local StyleBuffIcon = Style { PixelSize }
     function(self)
         local icon = self.Icon:GetTexture()
         local info = self.buttonInfo
-        if self.timeLeft and info then
+        if self.timeLeft and info and info.duration then -- TODO: TempEnchant duration
             self.CooldownBg:SetCooldown(info.expirationTime - info.duration, info.duration)
             self.CooldownBg:Show()
         else
@@ -240,14 +265,23 @@ local function score(a)
 end
 
 
-local BuffSystem = Frame {
+local function addTempEnchantButtons(t, ...)
+    local count = select('#', ...) / 4
+    for i = 1, count do
+        local button = _G['TempEnchant' .. i]
+        button.Icon = _G['TempEnchant' .. i .. 'Icon']
+        button.timeLeft = (select((i-1) + 2, ...) or 0) / 1000
+        table.insert(t, button)
+    end
+end
+
+
+Module.BuffSystem = Frame {
     fullUpdate = function(self)
         local sorted = {}
         local sorted_timed = {}
 
-        for button in query(BuffFrame, '@Button, .AuraContainer > @Button') do
-            -- for _, button in pairs(BuffFrame.auraFrames) do -- retail
-            --BuffFrame'.BuffButton#, .AuraContainer.Button' do -- old classic
+        for _, button in pairs(BuffFrame.auraFrames or {}) do
             if button:IsShown() then
                 if not button.Icon then
                     button.Icon = _G[button:GetName() .. 'Icon']
@@ -260,6 +294,22 @@ local BuffSystem = Frame {
             end
         end
 
+        for button in query(BuffFrame, ':BuffButton#') do -- classic
+            if button:IsShown() then
+                if not button.Icon then
+                    button.Icon = _G[button:GetName() .. 'Icon']
+                end
+                if button.timeLeft then
+                    table.insert(sorted_timed, button)
+                else
+                    table.insert(sorted, button)
+                end
+            end
+        end
+        if TemporaryEnchantFrame then -- classic
+            addTempEnchantButtons(sorted_timed, GetWeaponEnchantInfo())
+        end
+        
         table.sort(sorted, function(a, b)
             return score(a) < score(b)
         end)
@@ -275,7 +325,7 @@ local BuffSystem = Frame {
         if DebuffFrame then
             self.cacheDebuffs = query(DebuffFrame, '.AuraContainer > @Button').filter(function(self) return self:IsShown() end).all()
         else
-            self.cacheDebuffs = query(BuffFrame, '.DebuffButton#').filter(function(self) return self:IsShown() end).all()
+            self.cacheDebuffs = query(BuffFrame, ':DebuffButton#').filter(function(self) return self:IsShown() end).all()
         end
         self:updatePoints()
     end,
@@ -379,25 +429,3 @@ local BuffSystem = Frame {
 
 }
 
-
-load = function()
-    local system = BuffSystem.new()
-    SilverUI.BuffSystem = system
-
-    if QueueStatusButton then
-        hooksecurefunc(QueueStatusFrame, 'Update', function() system:updateLfg() end)
-    end
-
-    if MiniMapMailFrame_UpdatePosition then
-        hooksecurefunc('MiniMapMailFrame_UpdatePosition', function() system:updateMail() end)
-    end
-
-    -- hooksecurefunc('UIParent_UpdateTopFramePositions', function() system:updatePoints() end)
-    -- hooksecurefunc('UIParent_ManageFramePositions', function() system:updatePoints() end)
-
-    if BuffFrame.UpdateGridLayout then
-        hooksecurefunc(BuffFrame, 'UpdateGridLayout', function(self, buttonInfo, expanded)
-            system:updatePoints()
-        end)
-    end
-end

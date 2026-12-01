@@ -27,7 +27,7 @@ local Hooks = Style {
 }
 
 
-local buttons = {
+local fadeElements = {
     ChatFrameMenuButton,
     ChatFrameChannelButton,
     -- QuickJoinToastButton,
@@ -65,10 +65,29 @@ local buttons = {
     ChatFrame8.ScrollBar,
     ChatFrame9.ScrollBar,
     ChatFrame10.ScrollBar,
+
+    ChatFrame1EditBoxLeft,
+    ChatFrame1EditBoxMid,
+    ChatFrame1EditBoxRight,
+    ChatFrame2EditBoxLeft,
+    ChatFrame2EditBoxMid,
+    ChatFrame2EditBoxRight,
+    ChatFrame3EditBoxLeft,
+    ChatFrame3EditBoxMid,
+    ChatFrame3EditBoxRight,
+    ChatFrame4EditBoxLeft,
+    ChatFrame4EditBoxMid,
+    ChatFrame4EditBoxRight,
+    ChatFrame5EditBoxLeft,
+    ChatFrame5EditBoxMid,
+    ChatFrame5EditBoxRight,
+    ChatFrame6EditBoxLeft,
+    ChatFrame6EditBoxMid,
+    ChatFrame6EditBoxRight,
 }
 
 
--- for _, v in pairs(buttons) do
+-- for _, v in pairs(fadeElements) do
 --     v:SetHooks {
 --         OnUpdate = function(self)
 --             self:SetAlpha(alphaAnim)
@@ -131,7 +150,7 @@ Frame {
             alphaAnim = alpha^3
         end
 
-        for _, v in pairs(buttons) do
+        for _, v in pairs(fadeElements) do
             v.noMouseAlpha = alphaAnim
             v:SetAlpha(alphaAnim)
         end

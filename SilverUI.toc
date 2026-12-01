@@ -1,4 +1,4 @@
-## Interface: 100002
+## Interface: 120000, 16001
 ## Title: Silver UI
 ## Author: weltensturm
 ## RequiredDeps: LQT-1.0
@@ -8,13 +8,14 @@
 __init__.lua
 util.lua
 
-libs/LQT.lua
-libs/indent.lua
+Assets.lua
 
-templates/Animation.lua
+libs/LQT.lua
+
+templates/animation.lua
 templates/BoxShadow.lua
 templates/CheckBox.lua
-templates/DataEvent.lua
+templates/Signal.lua
 templates/SmoothScroll.lua
 templates/SmoothScrollSparse.lua
 templates/UnitButton.lua
@@ -30,34 +31,37 @@ templates/HealthBarScaled.lua
 templates/HealthTextScaled.lua
 templates/HealthLoss.lua
 templates/CastSparkOnly.lua
-templates/UnitName.lua
 
-settings.lua
+module.lua
+# settings.lua
 
 #-# skins
 frames/questgossip.lua
+frames/QuestGossipNew.lua
 frames/ActionBars.lua
 frames/menubar.lua
-frames/chat.lua
+frames/Chat.lua
+frames/ChatBubbles.lua
 frames/buffs.lua
 frames/minimap.lua
 frames/questtracker.lua
 frames/units/HealthBar.lua
 frames/units/HealthLoss.lua
+frames/units/HealthPrediction.lua
 frames/units/Shield.lua
-frames/units/PlayerCastBar.lua
-frames/units/GCD.lua
-frames/units/PlayerPowerBar.lua
-frames/units/PlayerSecondaryPower.lua
 frames/units/Auras.lua
+frames/units/UnitPlayerCastBar.lua
+frames/units/UnitPlayerGCD.lua
+frames/units/UnitPlayerPowerBar.lua
+frames/units/UnitPlayerSecondaryPower.lua
 frames/units/UnitPlayer.lua
 frames/units/Target.lua
 frames/tooltip.lua
 frames/raidframe.lua
-frames/bigbag.lua
+frames/BigBag.lua
 frames/WorldMap.lua
-frames/ChatBubbles.lua
 
-frames/nameplates/target.lua
 frames/nameplates/auras.lua
 frames/nameplates/nameplates.lua
+
+# frames/ArcaneMage.lua

@@ -4,6 +4,7 @@ local Addon = select(2, ...)
 Addon.Units = Addon.Units or {}
 
 local LQT = Addon.LQT
+local Event = LQT.Event
 local UnitEvent = LQT.UnitEvent
 local SELF = LQT.SELF
 local PARENT = LQT.PARENT
@@ -86,16 +87,16 @@ end
 
 local SecondaryPowerPip = Frame {
     border = Texture
-        :Texture 'Interface/AddOns/silver-ui/art/power-pip'
+        :Texture 'Interface/AddOns/SilverUI/art/power-pip'
         :AllPoints(PARENT)
         :VertexColor(0.1, 0.1, 0.1, 0.7),
     bar = Texture
         :AllPoints(PARENT)
-        :Texture 'Interface/AddOns/silver-ui/art/power-pip-bar'
+        :Texture 'Interface/AddOns/SilverUI/art/power-pip-bar'
         :Hide(),
     glow = Texture
         :AllPoints(PARENT)
-        :Texture 'Interface/AddOns/silver-ui/art/power-pip-glow'
+        :Texture 'Interface/AddOns/SilverUI/art/power-pip-glow'
         :BlendMode 'ADD'
         :Hide(),
     Set = function(self, value, rgb)
@@ -116,18 +117,18 @@ local SecondaryPowerBar = Frame {
 
     background = Texture
         :AllPoints()
-        :Texture 'Interface/AddOns/silver-ui/art/playerframe-secondarybar-bg'
+        :Texture 'Interface/AddOns/SilverUI/art/playerframe-secondarybar-bg'
         :VertexColor(0.1, 0.1, 0.1, 0.9),
 
     mask = MaskTexture
         :AllPoints()
-        :Texture 'Interface/AddOns/silver-ui/art/playerframe-secondarybar-bg',
+        :Texture 'Interface/AddOns/SilverUI/art/playerframe-secondarybar-bg',
 
     bar = Texture
         .TOP:TOP(0, -8)
         :Height(20)
         -- :ColorTexture(1, 1, 1, 1)
-        :Texture 'Interface/AddOns/silver-ui/art/bar-shaded'
+        :Texture 'Interface/AddOns/SilverUI/art/bar-shaded'
         :AddMaskTexture(PARENT.mask)
     {
         SetColor = function(self, rgb)
@@ -137,7 +138,7 @@ local SecondaryPowerBar = Frame {
 
     border = Texture
         :AllPoints()
-        :Texture 'Interface/AddOns/silver-ui/art/playerframe-secondarybar'
+        :Texture 'Interface/AddOns/SilverUI/art/playerframe-secondarybar'
         :VertexColor(0.1, 0.1, 0.1, 0.7)
         
 }
@@ -148,7 +149,7 @@ Addon.Units.PlayerSecondaryPower = Frame { LQT.UnitEventBase }
     :IsFrameBuffer(true)
 {
     pips = {},
-    power = nil,
+    power = {},
     discrete = false,
 
     bar = SecondaryPowerBar:AllPoints(),
@@ -222,5 +223,6 @@ Addon.Units.PlayerSecondaryPower = Frame { LQT.UnitEventBase }
     [UnitEvent.UNIT_AURA] = SELF.Update,
     [UnitEvent.UNIT_MAXPOWER] = SELF.UpdateType,
     [UnitEvent.UNIT_DISPLAYPOWER] = SELF.UpdateType,
+    [Event.PLAYER_ENTERING_WORLD] = SELF.UpdateType,
 
 }

@@ -29,7 +29,7 @@ local
 
 
 Addon.Templates.UnitButton = Style
-    .constructor(function(parent, globalName, ...)
+    .basewidget(function(parent, globalName, ...)
         local frame = CreateFrame("Button", globalName, parent, "SecureUnitButtonTemplate")
         if(not InCombatLockdown() and not frame:GetAttribute("isHeaderDriven")) then
             frame:SetAttribute("*type1", "target")

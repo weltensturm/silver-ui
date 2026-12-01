@@ -17,24 +17,20 @@ local FontString = LQT.FontString
 local AnimationGroup = LQT.AnimationGroup
 local Animation = LQT.Animation
 
+local UnitButton = Addon.Templates.UnitButton
 local SettingsWidgets = Addon.SettingsWidgets
 
-local load
+---@class SilverUI.Modules.Target: SilverUI.Module
+local Module = Addon:Module 'Target'
 
-local _, db = SilverUI.Storage {
-    name = 'Target',
-    character = {
-        enabled = true
-    },
-    onload = function(account, character)
-        if character.enabled then
-            load()
-        end
-    end
+Module:Profiles {
+    Default = {
+        enabled = true,
+        above = true,
+    }
 }
 
-
-SilverUI.Settings 'Tarrget Frame' {
+Module:SettingsUI {
 
     Frame:Size(4, 4),
 
@@ -45,19 +41,33 @@ SilverUI.Settings 'Tarrget Frame' {
 
     SettingsWidgets.CheckBox
         :Label 'Enable'
-        :Get(function(self) return db.enabled end)
-        :Set(function(self, value) db.enabled = value end),
+        :Get(function(self) return Module.profile.enabled end)
+        :Set(function(self, value) Module.profile.enabled = value end),
 
 }
 
+function Module:OnLoad()
+    if self.profile.enabled then
+        local Hider = Frame
+            :Hide()
+            .new()
 
-local UnitButton = Addon.Templates.UnitButton
+        Style
+            :UnregisterAllEvents()
+            :Parent(Hider)(TargetFrame)
 
+        Module.UnitTarget
+            .BOTTOM:TOP(SilverUIPlayerFrame, 0, -16.5)
+            :EventUnit 'target'
+            .new(UIParent, 'SilverUITargetFrame')
+    end
+end
 
-local UnitTarget = UnitButton { LQT.UnitEventBase }
+Module.UnitTarget = UnitButton { LQT.UnitEventBase }
     :Size(300, 20)
     :Attribute('unit', 'target')
     :Alpha(0.75)
+    :FrameLevel(10)
 {
     [Event.PLAYER_TARGET_CHANGED] = function(self)
         self:UpdateName()
@@ -82,22 +92,25 @@ local UnitTarget = UnitButton { LQT.UnitEventBase }
     end,
 
     [Hook.SetEventUnit] = function(self, unit)
-        self.Auras:SetEventUnit(unit)
+        -- self.Auras:SetEventUnit(unit)
     end,
 
     UpdateName = function(self)
+        local name, surname = UnitFullName('target')
         self.Name:SetText(
-            string.format(
-                '%s |cffbb3333%d',
-                UnitName('target') or '',
-                UnitHealth('target')/math.max(1, UnitHealthMax('target')) * 100
-            )
+            (name or '') .. ' ' .. (surname or '')
+            -- string.format(
+            --     '%s |cffbb3333%d',
+            --     UnitName('target') or '',
+            --     UnitHealth('target')/math.max(1, UnitHealthMax('target')) * 100
+            -- )
         )
     end,
 
     Background = Texture
         :AllPoints(PARENT)
-        :Texture 'Interface/AddOns/silver-ui/art/target-shadow',
+        :Texture 'Interface/AddOns/SilverUI/art/target-shadow'
+        :TexCoord(0, 1, 1, 0),
 
     Name = FontString
         .CENTER:CENTER(0, 2)
@@ -113,26 +126,40 @@ local UnitTarget = UnitButton { LQT.UnitEventBase }
         :Alpha(0)
         :Font('Fonts/FRIZQT__.ttf', 11, ''),
 
-    Auras = Addon.Units.Auras
-        :AllPoints(),
-    [Event.PLAYER_TARGET_CHANGED] = function(self)
-        self.Auras:SetEventUnit('target')
-    end,
+    -- Auras = Addon.Units.Auras
+    --     :AllPoints(),
+    -- [Event.PLAYER_TARGET_CHANGED] = function(self)
+    --     self.Auras:SetEventUnit('target')
+    -- end,
+
+    TargetOfTarget =  UnitButton { LQT.UnitEventBase }
+        .BOTTOM:TOP()
+        :Size(300, 20)
+        :Attribute('unit', 'targettarget')
+    {
+        Name = FontString
+            .CENTER:CENTER(0, 2)
+            :Font('Fonts/FRIZQT__.ttf', 11, ''),
+        UpdateName = function(self)
+            local name, surname = UnitFullName('targettarget')
+            self.Name:SetText(
+                (name or '') .. ' ' .. (surname or '')
+            )
+            -- self.Name:SetText(
+            --     -- string.format(
+            --         -- '%s |cffbb3333%d',
+            --         UnitName('targettarget') or ''
+            --         -- UnitHealth('targettarget')/math.max(1, UnitHealthMax('targettarget')) * 100
+            --     -- )
+            -- )
+        end,
+        [Event.PLAYER_TARGET_CHANGED] = function(self)
+            self:UpdateName()
+        end,
+        [UnitEvent.UNIT_HEALTH] = function(self)
+            self:UpdateName()
+        end,
+    }
 }
 
 
-load = function()
-
-    local Hider = Frame
-        :Hide()
-        .new()
-
-    Style
-        :UnregisterAllEvents()
-        :Parent(Hider)(TargetFrame)
-
-    UnitTarget
-        .TOP:BOTTOM(SilverUIPlayerFrame, 0, 25.85)
-        :EventUnit 'target'
-        .new(UIParent, 'SilverUITargetFrame')
-end

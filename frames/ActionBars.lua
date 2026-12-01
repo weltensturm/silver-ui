@@ -15,31 +15,85 @@ local MaskTexture = LQT.MaskTexture
 local FontString = LQT.FontString
 local AnimationGroup = LQT.AnimationGroup
 local Animation = LQT.Animation
-
-local IsSpellOverlayed = IsSpellOverlayed or function() end
-
-local load
-
-local _, db = SilverUI.Storage {
-    name = 'Action Bars',
-    character = {
-        enabled = true,
-        fadeOffCD = true
-    },
-    onload = function(_, db)
-        if db.enabled then
-            load()
-        end
-    end
-}
-
-
-local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
-
+local Dropdown = LQT.Dropdown
+local Cooldown = LQT.Cooldown
 
 local CheckBox = Addon.SettingsWidgets.CheckBox
 
-SilverUI.Settings 'Action Bars' {
+local IsSpellOverlayed = IsSpellOverlayed or function() end
+-- local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
+local IsRetail = true
+
+---@class SilverUI.Modules.ActionBars: SilverUI.Module
+local Module = Addon:Module 'Action Bars'
+Module.Skins = {}
+
+local Signal = Addon.Signal
+local CfgActionBarSkin = Signal('Modern')
+
+
+Module:Profiles {
+    Default = {
+        enabled = true,
+        fadeOffCD = false,
+        skin = 'Classic',
+    },
+}
+
+function Module:OnLoad()
+    if self.profile.enabled then
+
+        local BlizzardHider = Frame:Hide() {
+            function(self)
+                for _, frame in pairs {
+                    MainMenuBar,
+                    MainActionBar,
+                    MultiBarBottomRight,
+                    MultiBarBottomLeft,
+                    not IsRetail and MultiBarRight,
+                    MultiBar5,
+                } do
+                    if frame then
+                        frame:SetParent(self)
+                        frame:UnregisterAllEvents()
+                        if frame.actionButtons then
+                            for _, button in pairs(frame.actionButtons) do
+                                button:UnregisterAllEvents()
+                                button:Hide()
+                            end
+                        end
+                    end
+                end
+            end,
+        }
+        BlizzardHider.new()
+
+        Module.GlobalFadeSystem.new()
+
+        if not self.Skins[self.profile.skin] then
+            error('unknown action bar skin ' .. tostring(self.profile.skin))
+            self.profile.skin = 'Modern'
+        end
+        self.Skins[self.profile.skin]()
+
+        local BottomScreenShadow = Frame
+            :AllPoints()
+            :FrameStrata 'BACKGROUND'
+        {
+            Shadow = Texture
+                :Texture 'Interface/Common/ShadowOverlay-Bottom'
+                :Height(100)
+                .BOTTOMLEFT:BOTTOMLEFT(0, -1)
+                .BOTTOMRIGHT:BOTTOMRIGHT(0, -1)
+        }
+        BottomScreenShadow.new()
+
+        CfgActionBarSkin:Set(Module.profile.skin)
+        CfgActionBarSkin:Hook(function(value) Module.profile.skin = value end)
+    end
+end
+
+Module:SettingsUI {
 
     Frame:Size(4, 4),
 
@@ -50,16 +104,24 @@ SilverUI.Settings 'Action Bars' {
 
     CheckBox
         :Label 'Enable'
-        :Get(function(self) return db.enabled end)
-        :Set(function(self, value) db.enabled = value end),
+        :Get(function(self) return Module.profile.enabled end)
+        :Set(function(self, value) Module.profile.enabled = value end),
 
     CheckBox
-        :Label 'Fade off cooldown'
-        :Get(function(self) return db.fadeOffCD end)
-        :Set(function(self, value) db.fadeOffCD = value end),
+        :Label 'Fade/Hide off cooldown'
+        :Get(function(self) return Module.profile.fadeOffCD end)
+        :Set(function(self, value) Module.profile.fadeOffCD = value end),
+
+    Addon.SettingsWidgets.Dropdown
+        :Label 'Style'
+        :ButtonStyle(Style)
+        :Options {
+            { 'Classic', 'Classic' },
+            { 'Modern', 'Modern' },
+        }
+        :Bind(CfgActionBarSkin),
 
 }
-
 
 -- values do nothing, this is just for getting a secure event on bar change
 local BAR_1_ACTION_PAGE = [[
@@ -81,7 +143,7 @@ local BAR_1_ACTION_PAGE = [[
 
 
 local ActionBarButtonBase = Style
-    .constructor(function(parent, globalName, ...)
+    .basewidget(function(parent, globalName, ...)
         local frame = CreateFrame('Button', globalName, parent, 'SecureActionButtonTemplate, SecureHandlerStateTemplate')
         return frame
     end)
@@ -212,7 +274,11 @@ local ActionBarButtonBase = Style
 
     [Script.OnEnter] = function(self)
         if GameTooltip:IsForbidden() then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
+        if self:GetLeft() > UIParent:GetWidth()/2 then
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT");
+        else
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
+        end
         GameTooltip:SetAction(self.action)
         GameTooltip:Show()
     end,
@@ -226,8 +292,11 @@ local ActionBarButtonBase = Style
 
 
 local ActionBarButton = ActionBarButtonBase
-    :FlattensRenderLayers(true)
-    :IsFrameBuffer(true)
+    --[[
+        :FlattensRenderLayers(true)
+        :IsFrameBuffer(true)
+        -- crashes in Waterworks delve
+    ]]
 {
     [Event.PLAYER_ENTERING_WORLD] = SELF.UpdateAction,
     [Event.ACTIONBAR_SLOT_CHANGED] = function(self, slot)
@@ -239,7 +308,7 @@ local ActionBarButton = ActionBarButtonBase
     bg = Texture
         .CENTER:CENTER()
         :DrawLayer 'BACKGROUND'
-        :Texture 'Interface/AddOns/silver-ui/art/actionbar-bg',
+        :Texture 'Interface/AddOns/SilverUI/art/actionbar-bg',
 
     icon = Texture
         .CENTER:CENTER()
@@ -249,7 +318,7 @@ local ActionBarButton = ActionBarButtonBase
         :AddMaskTexture(PARENT.iconMask),
     iconMask = MaskTexture
         .CENTER:CENTER()
-        :Texture 'Interface/AddOns/silver-ui/art/actionbar-iconmask',
+        :Texture 'Interface/AddOns/SilverUI/art/actionbar-iconmask',
     UpdateTexture = function(self)
         local type, id, _ = GetActionInfo(self.action)
         self.actionType = type
@@ -274,86 +343,7 @@ local ActionBarButton = ActionBarButtonBase
 
     -- border = Texture
     --     :AllPoints(PARENT)
-    --     :Texture 'Interface/AddOns/silver-ui/art/actionbutton-shadow',
-
-    rangeTimer = 0,
-    hotkey = FontString
-        .BOTTOMLEFT:BOTTOMLEFT(1, 1)
-        -- :Font('Fonts/FRIZQT__.ttf', 12, '')
-        :Font('Interface/AddOns/silver-ui/Fonts/iosevka-regular.ttf', 11, 'OUTLINE')
-        -- :Font('Fonts/ARIALN.TTF', 11, '')
-        :Alpha(0.9),
-    UpdateBinding = function(self)
-        local text = GetBindingKey(self.keybindBase .. self.index)
-        if text then
-            text = text
-                :gsub('SHIFT%-', '|cff999999s-|cffffffff')
-                :gsub('CTRL%-', '|cff999999c-|cffffffff')
-                :gsub('ALT%-', '|cff999999a-|cffffffff')
-                :gsub('NUMPAD', 'NUM')
-                :gsub('DIVIDE', '/')
-                :gsub('MULTIPLY', '*')
-                :gsub('ENTER', '↵')
-                :gsub('BACKSPACE', 'BS')
-                :gsub('CLEAR', 'CL')
-                :gsub('DELETE', '␡')
-                :gsub('END', '>>')
-                :gsub('HOME', '<<')
-                :gsub('INSERT', 'Ins')
-                :gsub('MOUSEWHEELDOWN', 'WD')
-                :gsub('MOUSEWHEELUP', 'WU')
-                :gsub('NUMLOCK', 'NL')
-                :gsub('PAGEDOWN', 'PD')
-                :gsub('PAGEUP', 'PU')
-                :gsub('SCROLLLOCK', 'SL')
-                :gsub('SPACE', '␣')
-                :gsub('TAB', 'Tab')
-        end
-        self.hotkey:SetText(text)
-    end,
-    [Event.UPDATE_BINDINGS] = SELF.UpdateBinding,
-    UpdateRange = function(self)
-        local inRange = IsActionInRange(self.action)
-        if inRange or inRange == nil then
-            self.hotkey:SetVertexColor(ACTIONBAR_HOTKEY_FONT_COLOR:GetRGB())
-        else
-            self.hotkey:SetVertexColor(RED_FONT_COLOR:GetRGB())
-        end
-    end,
-    [Script.OnUpdate] = function(self, dt)
-        if self.rangeTimer - dt < 0 then
-            self.rangeTimer = self.rangeTimer + 0.2
-            self:UpdateRange()
-        else
-            self.rangeTimer = self.rangeTimer - dt
-        end
-    end,
-    [Hook.UpdateAction] = SELF.UpdateBinding,
-
-    charges = FontString
-        .TOPRIGHT:TOPRIGHT(-1, -1)
-        -- :Font('Fonts/FRIZQT__.ttf', 12, '')
-        :Font('Interface/AddOns/silver-ui/Fonts/iosevka-regular.ttf', 11, 'OUTLINE')
-        -- :Font('Fonts/ARIALN.TTF', 11, '')
-        :Alpha(0.9),
-    UpdateCharges = function(self)
-        if
-            IsConsumableAction(self.action)
-            or IsStackableAction(self.action)
-            or (not IsItemAction(self.action) and GetActionCount(self.action) > 0)
-        then
-            self.charges:SetText(GetActionCount(self.action))
-        else
-            local charges, maxCharges = GetActionCharges(self.action)
-            if maxCharges > 1 then
-                self.charges:SetText(charges)
-            else
-                self.charges:SetText('')
-            end
-        end
-    end,
-    [Event.SPELL_UPDATE_CHARGES] = SELF.UpdateCharges,
-    [Hook.UpdateAction] = SELF.UpdateCharges,
+    --     :Texture 'Interface/AddOns/SilverUI/art/actionbutton-shadow',
 
     unusable = Texture
         :AllPoints()
@@ -371,10 +361,11 @@ local ActionBarButton = ActionBarButtonBase
         self.unusable:SetShown(not isUsable and not notEnoughMana)
     end,
     [Event.ACTIONBAR_UPDATE_USABLE] = SELF.UpdateUsable,
+    [Hook.UpdateAction] = SELF.UpdateUsable,
 
     pushed = Texture
         :AllPoints(PARENT.icon)
-        :Texture 'Interface/AddOns/silver-ui/art/ring'
+        :Texture 'Interface/AddOns/SilverUI/art/ring'
         :Hide(),
     [Hook.UpdatePushed] = function(self, pushed)
         self.pushed:SetShown(pushed)
@@ -401,11 +392,96 @@ local ActionBarButton = ActionBarButtonBase
 }
 
 
+local Binding = Style {
+
+    rangeTimer = 0,
+    hotkey = FontString
+        .BOTTOMLEFT:BOTTOMLEFT(1, 1)
+        -- :Font('Fonts/FRIZQT__.ttf', 12, '')
+        :Font('Interface/AddOns/SilverUI/Fonts/iosevka-regular.ttf', 11, 'OUTLINE')
+        -- :Font('Fonts/ARIALN.TTF', 11, '')
+        :JustifyV 'BOTTOM'
+        :Alpha(0.9),
+    UpdateBinding = function(self)
+        local text = ''
+        for _, v in pairs({ GetBindingKey(self.keybindBase .. self.index) }) do
+
+            local gamepadIcon = InputIconTextureSetUtility
+                .GetActiveInputIconButtonTextures(v)
+
+            if gamepadIcon then
+                local variant = gamepadIcon[1 --[[InputIconTextureState.Normal]]]
+                text = text .. CreateAtlasMarkup(variant, 24, 24, 0, -10)
+            else
+                text = text .. v
+                    :gsub('SHIFT%-', '|cff999999s-|cffffffff')
+                    :gsub('CTRL%-', '|cff999999c-|cffffffff')
+                    :gsub('ALT%-', '|cff999999a-|cffffffff')
+                    :gsub('NUMPAD', 'NUM')
+                    :gsub('DIVIDE', '/')
+                    :gsub('MULTIPLY', '*')
+                    :gsub('ENTER', '↵')
+                    :gsub('BACKSPACE', 'BS')
+                    :gsub('CLEAR', 'CL')
+                    :gsub('DELETE', '␡')
+                    :gsub('END', '>>')
+                    :gsub('HOME', '<<')
+                    :gsub('INSERT', 'Ins')
+                    :gsub('MOUSEWHEELDOWN', 'WD')
+                    :gsub('MOUSEWHEELUP', 'WU')
+                    :gsub('NUMLOCK', 'NL')
+                    :gsub('PAGEDOWN', 'PD')
+                    :gsub('PAGEUP', 'PU')
+                    :gsub('SCROLLLOCK', 'SL')
+                    :gsub('SPACE', '␣')
+                    :gsub('TAB', 'Tab')
+            end
+        end
+        self.hotkey:SetText(text)
+    end,
+    [Event.UPDATE_BINDINGS] = SELF.UpdateBinding,
+    UpdateRange = function(self)
+        local inRange = IsActionInRange(self.action)
+        if inRange or inRange == nil then
+            self.hotkey:SetVertexColor(ACTIONBAR_HOTKEY_FONT_COLOR:GetRGB())
+        else
+            self.hotkey:SetVertexColor(RED_FONT_COLOR:GetRGB())
+        end
+    end,
+    [Script.OnUpdate] = function(self, dt)
+        if self.rangeTimer - dt < 0 then
+            self.rangeTimer = self.rangeTimer + 0.2
+            self:UpdateRange()
+        else
+            self.rangeTimer = self.rangeTimer - dt
+        end
+    end,
+    [Hook.UpdateAction] = SELF.UpdateBinding,
+
+}
+
+
+local Charges = Style {
+
+    charges = FontString
+        .TOPRIGHT:TOPRIGHT(-1, -1)
+        -- :Font('Fonts/FRIZQT__.ttf', 12, '')
+        :Font('Interface/AddOns/SilverUI/Fonts/iosevka-regular.ttf', 11, 'OUTLINE')
+        -- :Font('Fonts/ARIALN.TTF', 11, '')
+        :Alpha(0.9),
+    UpdateCharges = function(self)
+        self.charges:SetText(C_ActionBar.GetActionDisplayCount(self.action))
+    end,
+    [Event.SPELL_UPDATE_CHARGES] = SELF.UpdateCharges,
+    [Hook.UpdateAction] = SELF.UpdateCharges,
+}
+
+
 local Hover = Style {
 
     hover = Texture
         :AllPoints(PARENT.icon)
-        :Texture 'Interface/AddOns/silver-ui/art/ring'
+        :Texture 'Interface/AddOns/SilverUI/art/ring'
         :SetVertexColor(0.5, 0.5, 0.5, 0.3)
         :Hide(),
     [Script.OnEnter] = function(self)
@@ -423,7 +499,7 @@ local Proc = Style {
     procMask = MaskTexture
         .TOPLEFT:TOPLEFT(-6, 6)
         .BOTTOMRIGHT:BOTTOMRIGHT(6, -6)
-        :Texture 'Interface/AddOns/silver-ui/art/proc-1'
+        :Texture 'Interface/AddOns/SilverUI/art/proc-1'
     {
         anim = AnimationGroup {
             rotate = Animation.Rotation
@@ -434,7 +510,7 @@ local Proc = Style {
     procTexture = Texture
         .TOPLEFT:TOPLEFT(-6, 6)
         .BOTTOMRIGHT:BOTTOMRIGHT(6, -6)
-        :Texture 'Interface/AddOns/silver-ui/art/proc-1'
+        :Texture 'Interface/AddOns/SilverUI/art/proc-1'
         :AddMaskTexture(PARENT.procMask)
         :VertexColor(1, 1, 1, 1)
         :Hide()
@@ -448,7 +524,7 @@ local Proc = Style {
     procTexture2 = Texture
         .TOPLEFT:TOPLEFT(-6, 6)
         .BOTTOMRIGHT:BOTTOMRIGHT(6, -6)
-        :Texture 'Interface/AddOns/silver-ui/art/proc-2'
+        :Texture 'Interface/AddOns/SilverUI/art/proc-2'
         :AddMaskTexture(PARENT.procMask)
         :VertexColor(1, 1, 1, 0.2)
         :BlendMode 'ADD'
@@ -502,7 +578,7 @@ local GlobalFadeTarget = 0
 local GlobalFadeButton = false
 local GlobalFadeGrid = false
 
-local GlobalFadeSystem = Frame {
+Module.GlobalFadeSystem = Frame {
     [Script.OnUpdate] = function(self, dt)
         if GlobalFadeProgress ~= GlobalFadeTarget then
             local sign = GlobalFadeProgress >= GlobalFadeTarget and -1 or 1
@@ -525,34 +601,38 @@ local Fade = Style {
     anim = 0,
     animTarget = 1,
     animProgress = 0,
-    animFade = 0,
+    fadeHalf = 0,
     animCooldownEnd = 0,
+    nextPeriodicCheck = 0,
+    
     UpdateFade = function(self)
         if not self.action then return end
-        local type, id, _ = GetActionInfo(self.action)
-        if not id or id == 0 then
-            self.animTarget = db.fadeOffCD and 0 or 1
-            return
-        end
-        local start, duration, enable, _ = GetActionCooldown(self.action)
-        self.animCooldownEnd = start + duration
-        local currentCharges, maxCharges, cooldownStart, cooldownDuration, _ = GetActionCharges(self.action)
-        local inCooldown =
-            type == 'spell' and enable == 0
-            or duration > 2
-            or currentCharges < maxCharges and currentCharges == 0
 
-        local isUsable, notEnoughPower = IsUsableAction(self.action);
+        local cooldown = C_ActionBar.GetActionCooldown(self.action)
+        local charges = C_ActionBar.GetActionCharges(self.action)
+        local _, notEnoughPower = C_ActionBar.IsUsableAction(self.action)
 
-        if db.fadeOffCD then
+        local onCooldown =
+            cooldown.isActive
+            and not cooldown.isOnGCD
+
+        local partiallyRecharging =
+            charges.isActive
+            and not onCooldown
+
+        if Module.profile.fadeOffCD then
             self.animTarget =
-                (self.proc or inCooldown) and 1
+                (self.proc or onCooldown) and 1
+                or partiallyRecharging and 0.75
                 or notEnoughPower and 0.5
                 or 0
         else
-            self.animTarget = not self.proc and (inCooldown or notEnoughPower) and 0.5 or 1
+            self.animTarget =
+                not self.proc and (onCooldown or notEnoughPower) and 0.5
+                or 1
         end
-        self.animFade = duration < 2 and currentCharges < maxCharges and 0.75 or 0
+
+        self.fadeHalf = not onCooldown and partiallyRecharging and 0.5 or 1
     end,
     [Event.SPELL_UPDATE_COOLDOWN] = SELF.UpdateFade,
     [Event.SPELL_UPDATE_CHARGES] = SELF.UpdateFade,
@@ -563,6 +643,7 @@ local Fade = Style {
         end
     end,
     [Script.OnUpdate] = function(self, dt)
+       
         if self.animProgress ~= self.animTarget then
             local sign = self.animProgress >= self.animTarget and -1 or 1
             local new = math.max(sign > 0 and 0 or self.animTarget,
@@ -571,15 +652,16 @@ local Fade = Style {
             self.animProgress = new
             self.anim = math.sqrt(self.animProgress)
         end
-        self:SetAlpha(math.max(self.anim, self.animFade, GlobalFade))
-        -- local active = math.max(self.anim, self.animFade, GlobalFade)
+        self:SetAlpha(math.max(self.anim, self.fadeHalf, GlobalFade))
+        -- local active = math.max(self.anim, self.fadeHalf, GlobalFade)
         -- self.icon:SetDesaturation(1 - active)
         -- self.icon:SetVertexColor(active*0.5 + 0.5, active*0.5 + 0.5, active*0.5 + 0.5, 1)
         -- self:SetAlpha(0.75 + active*0.25)
-        if self.animCooldownEnd <= GetTime() and self.animTarget > 0 then
+        if self.nextPeriodicCheck <= GetTime() and self.animTarget > 0 then
             self:UpdateFade()
+            self.nextPeriodicCheck = GetTime() + 0.1
         end
-        -- self.icon:SetAlpha(math.max(self.anim, self.animFade, GlobalFade))
+        -- self.icon:SetAlpha(math.max(self.anim, self.fadeHalf, GlobalFade))
     end,
     [Script.OnEnter] = function(self)
         GlobalFadeButton = true
@@ -592,6 +674,135 @@ local Fade = Style {
     [Hook.UpdateAction] = SELF.UpdateFade,
 }
 
+
+function ActionMatchesSpell(action, spellID, baseSpellID)
+    if not action then return end
+
+    local actionType, id, subType = GetActionInfo(action)
+
+    local actionSpellID
+
+    if actionType == "item" then
+        actionSpellID = C_ActionBar.GetSpell(action)
+    elseif actionType == "spell" then
+        actionSpellID = id
+    elseif actionType == "macro" and subType == "spell" then
+        actionSpellID = id
+    end
+
+    return actionSpellID == spellID or actionSpellID == baseSpellID
+end
+
+
+local SlideDown = Style {
+
+    SlideArtAnchor = Frame
+        .CENTER:CENTER(),
+
+    slideDownAnim = 0,
+    slideDownAnimTarget = 1,
+    slideDownAnimProgress = 0,
+    slideDownFadeHalf = 0,
+    slideDownProc = false,
+
+    nextPeriodicCheck = 0,
+
+    UpdateSlideDown = function(self)
+        if not self.action then return end
+
+        local cooldown = C_ActionBar.GetActionCooldown(self.action)
+        local charges = C_ActionBar.GetActionCharges(self.action)
+        local _, notEnoughPower = C_ActionBar.IsUsableAction(self.action)
+
+        local onCooldown =
+            cooldown.isActive
+            and not cooldown.isOnGCD
+
+        local partiallyRecharging =
+            charges.isActive
+            and not onCooldown
+
+        if Module.profile.fadeOffCD then
+            self.slideDownAnimTarget =
+                (self.slideDownProc or onCooldown) and 1
+                or partiallyRecharging and 0.75
+                or notEnoughPower and 0.5
+                or 0
+        else
+            self.slideDownAnimTarget = 1
+        end
+    end,
+    [Event.SPELL_UPDATE_COOLDOWN] = function(self, spellID, baseSpellID, spellCategory,
+                                             startRecoveryCategory, itemID)
+        if ActionMatchesSpell(self.action, spellID, baseSpellID) then
+            self:UpdateSlideDown()
+        end
+    end,
+    [Event.SPELL_UPDATE_CHARGES] = SELF.UpdateSlideDown,
+    [Event.ACTIONBAR_UPDATE_USABLE] = SELF.UpdateSlideDown,
+    [Event.ACTIONBAR_SLOT_CHANGED] = function(self, slot)
+        if slot == self.action then
+            self:UpdateSlideDown()
+        end
+    end,
+    [Event.SPELL_ACTIVATION_OVERLAY_GLOW_SHOW] = function(self, spell)
+        local _, id, _ = GetActionInfo(self.action)
+        if spell == id then
+            self.slideDownProc = true
+            self:UpdateSlideDown()
+        end
+    end,
+    [Event.SPELL_ACTIVATION_OVERLAY_GLOW_HIDE] = function(self, spell)
+        local _, id, _ = GetActionInfo(self.action)
+        if spell == id then
+            self.slideDownProc = false
+            self:UpdateSlideDown()
+        end
+    end,
+
+    [Script.OnUpdate] = function(self, dt)
+        if self.nextPeriodicCheck <= GetTime() and self.slideDownAnimTarget > 0 then
+            self.nextPeriodicCheck = GetTime() + 0.1
+            self:UpdateSlideDown()
+        end
+
+        if self.slideDownAnimProgress ~= self.slideDownAnimTarget then
+            local sign = self.slideDownAnimProgress >= self.slideDownAnimTarget and -1 or 1
+            local new = math.max(sign > 0 and 0 or self.slideDownAnimTarget,
+                                 math.min(sign > 0 and self.slideDownAnimTarget or 1,
+                                          self.slideDownAnimProgress + sign * dt*5))
+            self.slideDownAnimProgress = new
+            self.slideDownAnim = math.sqrt(self.slideDownAnimProgress)
+        end
+        local moveBy = self:GetHeight() * 1.2
+        self.SlideArtAnchor:SetPoint(
+            'CENTER',
+            self,
+            'CENTER',
+            0.25,
+            -moveBy
+            + math.max(self.slideDownAnim, self.slideDownFadeHalf, GlobalFade) * moveBy + 0.5
+        )
+        -- self:SetAlpha(math.max(self.anim, self.fadeHalf, GlobalFade))
+        -- local active = math.max(self.anim, self.fadeHalf, GlobalFade)
+        -- self.icon:SetDesaturation(1 - active)
+        -- self.icon:SetVertexColor(active*0.5 + 0.5, active*0.5 + 0.5, active*0.5 + 0.5, 1)
+        -- self:SetAlpha(0.75 + active*0.25)
+        -- self.icon:SetAlpha(math.max(self.anim, self.fadeHalf, GlobalFade))
+    end,
+    [Script.OnEnter] = function(self)
+        GlobalFadeButton = true
+        GlobalFadeTarget = (GlobalFadeButton or GlobalFadeGrid) and 1 or 0
+    end,
+    [Script.OnLeave] = function(self)
+        GlobalFadeButton = false
+        GlobalFadeTarget = (GlobalFadeButton or GlobalFadeGrid) and 1 or 0
+    end,
+    [Hook.UpdateAction] = SELF.UpdateSlideDown,
+    [Script.OnSizeChanged] = function(self, w, h)
+        self.SlideArtAnchor:SetSize(w-5, h-5)
+    end,
+}
 
 
 local GreyoutNoPower = Style {
@@ -606,14 +817,20 @@ local GreyoutNoPower = Style {
 
 
 
-local ClockHand = Texture
-    :SnapToPixelGrid(false)
-    :TexelSnappingBias(0)
-    :Texture 'Interface/AddOns/silver-ui/art/edge-light'
-    :DrawLayer 'OVERLAY'
-    :Scale(10)
+local ButtonCooldown = Cooldown
+    -- :SnapToPixelGrid(false)
+    -- :TexelSnappingBias(0)
+    :DrawEdge(true)
+    :EdgeTexture 'Interface/AddOns/SilverUI/art/edge-light'
+    -- :HideCountdownNumbers(true)
+    :SwipeColor(1, 1, 1, 0)
+    -- :DrawLayer 'OVERLAY'
     :Hide()
 {
+    function(self)
+        local text = self:GetCountdownFontString()
+        text:SetFontHeight(14)
+    end,
     SetClock = function(self, remaining, scale)
         self.Animation.Rotation:SetRadians(math.pi*2 * remaining/scale)
         self.Animation.Rotation:SetDuration(remaining)
@@ -628,53 +845,53 @@ local ClockHand = Texture
 
 local ClockCooldown = Style {
     clockCooldownEnd = 0,
-    UpdateCooldown = function(self)
-        local start, duration, enable, _ = GetActionCooldown(self.action)
-        self.clockCooldownEnd = start + duration
-        if duration > 2 then
-            local remaining = start - GetTime() + duration
-            self.CooldownSeconds:SetClock(remaining, 60)
-            if remaining > 60 then
-                self.CooldownMinutes:SetClock(remaining, 60*60)
-            else
-                self.CooldownMinutes:Hide()
-            end
-        else
-            self.CooldownSeconds:Hide()
+    UpdateCooldown = function(self, spellId)
+        local cd = C_ActionBar.GetActionCooldown(self.action)
+        -- self.clockCooldownEnd = start + duration
+        if not cd.isOnGCD then
+            local duration = C_ActionBar.GetActionCooldownDuration(self.action)
+            self.CooldownSeconds:SetCooldownFromDurationObject(duration)
+            -- self.CooldownMinutes:SetCooldownFromDurationObject(duration)
         end
         for _, v in pairs(self.CooldownCharges) do
             v:Hide()
         end
 
-        local currentCharges, maxCharges, cooldownStart, cooldownDuration, _ = GetActionCharges(self.action)
-        local count = maxCharges-currentCharges
-        for i=1, count do
-            if currentCharges == 0 then i = i + 1 end
-            if i > maxCharges then break end
-            local remaining = cooldownStart - GetTime() + cooldownDuration*i
-            if not self.CooldownCharges[i] then
-                self.CooldownCharges[i] = ClockHand
-                    .TOPLEFT:TOPLEFT(-1.2, 1.2)
-                    .BOTTOMRIGHT:BOTTOMRIGHT(1.2, -1.2)
-                    .new(self)
-            end
-            self.CooldownCharges[i]:SetClock(remaining, 60)
-        end
+        -- TODO:
+        -- local currentCharges, maxCharges, cooldownStart, cooldownDuration, _ = GetActionCharges(self.action)
+        -- local count = maxCharges-currentCharges
+        -- for i=1, count do
+        --     if currentCharges == 0 then i = i + 1 end
+        --     if i > maxCharges then break end
+        --     local remaining = cooldownStart - GetTime() + cooldownDuration*i
+        --     if not self.CooldownCharges[i] then
+        --         self.CooldownCharges[i] = ButtonCooldown
+        --             .TOPLEFT:TOPLEFT(-1.2, 1.2)
+        --             .BOTTOMRIGHT:BOTTOMRIGHT(1.2, -1.2)
+        --             .new(self)
+        --     end
+        --     self.CooldownCharges[i]:SetClock(remaining, 60)
+        -- end
     end,
-    [Event.ACTIONBAR_UPDATE_COOLDOWN] = SELF.UpdateCooldown,
-    [Script.OnUpdate] = function(self)
-        if self.clockCooldownEnd <= GetTime() and self.CooldownSeconds:IsShown() then
+    [Event.SPELL_UPDATE_COOLDOWN] = function(self, spellID, baseSpellID, _, _, _)
+        if ActionMatchesSpell(self.action, spellID, baseSpellID) then
             self:UpdateCooldown()
         end
     end,
+    [Hook.UpdateAction] = SELF.UpdateCooldown,
+    -- [Script.OnUpdate] = function(self)
+    --     if self.clockCooldownEnd <= GetTime() and self.CooldownSeconds:IsShown() then
+    --         self:UpdateCooldown()
+    --     end
+    -- end,
 
-    CooldownSeconds = ClockHand
-        :Texture 'Interface/AddOns/silver-ui/art/edge'
+    CooldownSeconds = ButtonCooldown
+        :EdgeTexture 'Interface/AddOns/SilverUI/art/edge'
         .TOPLEFT:TOPLEFT(-1.2, 1.2)
         .BOTTOMRIGHT:BOTTOMRIGHT(1.2, -1.2),
 
-    CooldownMinutes = ClockHand
-        :Texture 'Interface/AddOns/silver-ui/art/edge-minute'
+    CooldownMinutes = ButtonCooldown
+        :EdgeTexture 'Interface/AddOns/SilverUI/art/edge-minute'
         .TOPLEFT:TOPLEFT(-1.2, 1.2)
         .BOTTOMRIGHT:BOTTOMRIGHT(1.2, -1.2),
 
@@ -713,6 +930,7 @@ local ActionBarFrame = Frame {
     actionButtons = {},
 
     [Script.OnSizeChanged] = function(self, width, height)
+        print('OnSizeChanged')
         query(self, '.Button*'):SetSize(width/12 - self.padding/12*11, height)
     end,
 
@@ -733,21 +951,8 @@ local ActionBarFrame = Frame {
 }
 
 
-local StyledActionBarButton = ActionBarButton { Proc, ClockCooldown, Hover, Fade, GreyoutNoPower }
-
-
-local TopSmallButton = StyledActionBarButton {
-    ['.bg'] = Style:Texture 'Interface/AddOns/silver-ui/art/actionbar-bg-top',
-    ['.iconMask'] = Style
-        :Texture('Interface/AddOns/silver-ui/art/actionbar-top', 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE'),
-    ['.hover'] = Style:Texture 'Interface/AddOns/silver-ui/art/actionbar-top-hover',
-    ['.pushed'] = Style:Texture 'Interface/AddOns/silver-ui/art/actionbar-top-hover',
-    ['.hotkey'] = Style:ClearAllPoints().BOTTOMLEFT:BOTTOMLEFT(1, -1),
-}
-
-
 local CharacterButton = Style
-    .constructor(function(parent, globalName, ...)
+    .basewidget(function(parent, globalName, ...)
         return CreateFrame('Button', globalName, parent, 'SecureActionButtonTemplate')
     end)
     :Attribute('type', 'macro')
@@ -760,9 +965,9 @@ local CharacterButton = Style
     bg = Texture
         :AllPoints()
         :DrawLayer 'BACKGROUND'
-        :Texture 'Interface/AddOns/silver-ui/art/actionbar-bg',
+        :Texture 'Interface/AddOns/SilverUI/art/actionbar-bg',
     iconMask = MaskTexture
-        :Texture 'Interface/AddOns/silver-ui/art/circle'
+        :Texture 'Interface/AddOns/SilverUI/art/circle'
         .TOPLEFT:TOPLEFT(2, -2)
         .BOTTOMRIGHT:BOTTOMRIGHT(-2, 2),
     icon = Texture
@@ -795,33 +1000,28 @@ local CharacterButton = Style
     Hover
 }
 
-
-load = function()
-
-    Frame {
-        HideBlizzard = function(self, frame)
-            if frame then
-                frame:SetParent(self)
-                --:UnregisterAllEvents()
-                if frame.actionButtons then
-                    for _, button in pairs(frame.actionButtons) do
-                        button:UnregisterAllEvents()
-                        button:Hide()
-                    end
-                end
-            end
-        end,
-    }
-        :HideBlizzard(MainMenuBar)
-        :HideBlizzard(MultiBarBottomRight)
-        :HideBlizzard(MultiBarBottomLeft)
-        :HideBlizzard(MultiBar5)
-        :Hide()
-        .new()
-
-    GlobalFadeSystem.new()
+function Module.Skins.Modern()
 
     local size = 600
+
+    local StyledActionBarButton = ActionBarButton {
+        Proc,
+        ClockCooldown,
+        Hover,
+        Fade,
+        GreyoutNoPower,
+        Binding,
+        Charges,
+    }
+
+    local BottomOverlappedButton = StyledActionBarButton {
+        ['.bg'] = Style:Texture 'Interface/AddOns/SilverUI/art/actionbar-bg-top',
+        ['.iconMask'] = Style
+            :Texture('Interface/AddOns/SilverUI/art/actionbar-top', 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE'),
+        ['.hover'] = Style:Texture 'Interface/AddOns/SilverUI/art/actionbar-top-hover',
+        ['.pushed'] = Style:Texture 'Interface/AddOns/SilverUI/art/actionbar-top-hover',
+        ['.hotkey'] = Style:ClearAllPoints().BOTTOMLEFT:BOTTOMLEFT(1, -1),
+    }
 
     local ActionBar1 = ActionBarFrame
         :ButtonTemplate(StyledActionBarButton)
@@ -839,7 +1039,7 @@ load = function()
 
 
     local ActionBar3 = ActionBarFrame
-        :ButtonTemplate(TopSmallButton)
+        :ButtonTemplate(BottomOverlappedButton)
         :Bar(5) -- MultiBarBottomRight
         .TOPLEFT:BOTTOMLEFT(ActionBar1, -size/12/2, size/12/2/2)
         :FrameLevel(0)
@@ -847,8 +1047,8 @@ load = function()
     PixelUtil.SetSize(ActionBar3, size, size/12/2)
 
     local ActionBar6 = ActionBarFrame
-        :ButtonTemplate(TopSmallButton)
-        :Bar(13) -- MultiBar5 / Action Bar 6 ?????
+        :ButtonTemplate(BottomOverlappedButton)
+        :Bar(IsRetail and 13 or 3) -- MultiBar5 / Action Bar 6 ?????
         .TOPRIGHT:BOTTOMRIGHT(ActionBar2, -size/12/2, size/12/2/2)
         :FrameLevel(0)
         .new()
@@ -861,16 +1061,111 @@ load = function()
         :FrameLevel(ActionBar1:GetFrameLevel())
         .new()
     PixelUtil.SetSize(CharacterButton, size/12, size/12)
-    
-    Frame
-        :AllPoints()
-        :FrameStrata 'BACKGROUND'
-    {
-        Shadow = Texture
-            :Texture 'Interface/Common/ShadowOverlay-Bottom'
-            :Height(100)
-            .BOTTOMLEFT:BOTTOMLEFT(0, -1)
-            .BOTTOMRIGHT:BOTTOMRIGHT(0, -1)
-    }
-        .new()
+
 end
+
+function Module.Skins.Classic()
+
+    local ClassicButton = ActionBarButton { Proc, ClockCooldown, Hover, SlideDown, GreyoutNoPower, Binding, Charges } {
+
+        ['.bg'] = Style:Hide(),
+            -- :Texture 'Interface/ContainerFrame/UI-Bag-4x4'
+            -- :VertexColor(0.9,0.9,0.9)
+            -- :TexCoord(122/256, (122+40)/256, 90/256, (90+39)/256),
+
+        -- Border = Texture
+        --     :DrawLayer 'OVERLAY'
+        --     :Texture 'Interface/AddOns/SilverUI/art/itemslot'
+        --     :AllPoints(),
+
+        ['.icon'] = Style
+            :AllPoints(PARENT.SlideArtAnchor),
+
+        ['.iconMask'] = Style
+            :AllPoints(PARENT.SlideArtAnchor)
+            :Texture('Interface/AddOns/SilverUI/art/actionbutton-mask', 'CLAMPTOBLACKADDITIVE', 'CLAMPTOBLACKADDITIVE'),
+
+        ['.hover'] = Style
+            :AllPoints(PARENT.SlideArtAnchor)
+            :Texture 'Interface/AddOns/SilverUI/art/itemslot',
+
+        ['.pushed'] = Style
+            :AllPoints(PARENT.SlideArtAnchor)
+            :Texture 'Interface/AddOns/SilverUI/art/itemslot',
+
+        ['.unusable'] = Style
+            :AllPoints(PARENT.SlideArtAnchor)
+            :Texture 'Interface/AddOns/SilverUI/art/actionbutton-mask'
+            :VertexColor(1, 0, 0, 0.2),
+
+        ['.hotkey'] = Style
+            :ClearAllPoints()
+            .BOTTOMLEFT:BOTTOMLEFT(PARENT.SlideArtAnchor, 3, 3),
+
+        ['.charges'] = Style
+            :ClearAllPoints()
+            .TOPRIGHT:TOPRIGHT(PARENT.SlideArtAnchor, -2, -2),
+    }
+
+    local ClassicActionBar = ActionBarFrame {
+        bg = Texture
+            :Texture 'Interface/AddOns/SilverUI/art/actionbar-classic/bar-bg-hq'
+            .BOTTOM:BOTTOM(),
+        [Script.OnSizeChanged] = function(self, w, h)
+            self.bg:SetSize(w, w / 1024.0*128)
+        end,
+        [Script.OnUpdate] = function(self, dt)
+            if not Module.profile.fadeOffCD then return end
+            local moveBy = self:GetHeight() * 1.2
+            self.bg:SetPoint('BOTTOM', self, 'BOTTOM', 0, -moveBy + GlobalFade*moveBy)
+        end,
+    }
+
+    local ActionBar1 = ClassicActionBar
+        :ButtonTemplate(ClassicButton)
+        :Bar(1) -- MainMenuBar
+        .new(nil, 'SilverUIActionBar1')
+    ActionBar1:SetPoint('BOTTOM', UIParent, 'BOTTOM')
+    ActionBar1:SetSize(450, 450/12)
+
+    local ActionBar2 = ClassicActionBar
+        :ButtonTemplate(ClassicButton)
+        :Bar(6) -- MultiBarBottomLeft
+        .TOPRIGHT:TOPLEFT(ActionBar1)
+        :Size(ActionBar1:GetSize())
+        .new(nil, 'SilverUIActionBar2')
+
+    local ActionBar3 = ClassicActionBar
+        :ButtonTemplate(ClassicButton)
+        :Bar(5) -- MultiBarBottomRight
+        .TOPLEFT:TOPRIGHT(ActionBar1)
+        :Size(ActionBar1:GetSize())
+        :FrameLevel(0)
+        .new(nil, 'SilverUIActionBar3')
+
+    Style {
+        [Event.UI_SCALE_CHANGED] = function(self)
+            local scale = (UIParent:GetWidth() / 3) / ActionBar1:GetWidth()
+            ActionBar1:SetScale(scale)
+            ActionBar2:SetScale(scale)
+            ActionBar3:SetScale(scale)
+        end
+    }.apply(UIParent)
+
+    -- local ActionBar6 = ActionBarFrame
+    --     :ButtonTemplate(BottomOverlappedButton)
+    --     :Bar(13) -- MultiBar5 / Action Bar 6 ?????
+    --     .TOPRIGHT:BOTTOMRIGHT(ActionBar2, -size/12/2, size/12/2/2)
+    --     :FrameLevel(0)
+    --     .new()
+    -- PixelUtil.SetSize(ActionBar6, size, size/12/2)
+
+    -- local CharacterButton = CharacterButton
+    --     .RIGHT:LEFT(ActionBar2)
+    --     :FrameStrata(ActionBar1:GetFrameStrata())
+    --     :FrameLevel(ActionBar1:GetFrameLevel())
+    --     .new()
+    -- PixelUtil.SetSize(CharacterButton, size/12, size/12)
+
+end
+

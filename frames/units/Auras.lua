@@ -29,7 +29,7 @@ local Aura = Frame
         :AllPoints(PARENT)
         :TexelSnappingBias(0)
         :SnapToPixelGrid(false)
-        :Texture 'Interface/AddOns/silver-ui/art/circle',
+        :Texture 'Interface/AddOns/SilverUI/art/circle',
 
     Texture = Texture
         :AllPoints(PARENT)
@@ -40,7 +40,7 @@ local Aura = Frame
 
     Ring = Texture
         :AllPoints(PARENT)
-        :Texture 'Interface/AddOns/silver-ui/art/ring-thick'
+        :Texture 'Interface/AddOns/SilverUI/art/ring-thick'
         :SnapToPixelGrid(false)
         :TexelSnappingBias(0)
         :DrawLayer('OVERLAY', 0),
@@ -50,7 +50,7 @@ local Aura = Frame
         .BOTTOMRIGHT:BOTTOMRIGHT(10, -10)
         :SnapToPixelGrid(false)
         :TexelSnappingBias(0)
-        :Texture 'Interface/AddOns/silver-ui/art/edge'
+        :Texture 'Interface/AddOns/SilverUI/art/edge'
         :DrawLayer('OVERLAY', 1)
     {
         Animation = AnimationGroup {
@@ -104,15 +104,15 @@ local Aura = Frame
             self.SecondsHand.Animation.Rotation:SetDuration(aura.expirationTime-GetTime())
         end
         self.SecondsHand.Animation:Restart(true)
-		if GameTooltip:IsOwned(self) then
-            GameTooltip:SetUnitAura(self.unit, self.aura.index, self.filter);
+    		if GameTooltip:IsOwned(self) then
+            GameTooltip:SetSpellByID(self.unit, self.aura.spellId);
         end
     end,
 
     [Script.OnEnter] = function(self)
         if GameTooltip:IsForbidden() then return end
         GameTooltip:SetOwner(self, 'ANCHOR_RIGHT');
-        GameTooltip:SetUnitAura(self.unit, self.aura.index, self.aura.filter);
+        GameTooltip:SetSpellByID(self.unit, self.aura.spellId);
         GameTooltip:Show()
     end,
     [Script.OnLeave] = function(self)
@@ -164,7 +164,7 @@ Addon.Units.Auras = Frame { Addon.Templates.AuraTracker } {
     [Hook.AuraAdd] = function(self, instance, aura)
         if aura.isHelpful then
             self:AddBuff(aura)
-        elseif aura.isHarmful and aura.source == 'player' then
+        elseif aura.isHarmful and aura.sourceUnit == 'player' then
             self:AddDebuff(aura)
         end
     end,

@@ -6,6 +6,7 @@ Addon.Templates = Addon.Templates or {}
 
 local LQT = Addon.LQT
 local Hook = LQT.Hook
+local Override = LQT.Override
 local Event = LQT.Event
 local UnitEvent = LQT.UnitEvent
 local Script = LQT.Script
@@ -15,6 +16,7 @@ local Style = LQT.Style
 local Frame = LQT.Frame
 local Texture = LQT.Texture
 local MaskTexture = LQT.MaskTexture
+local StatusBar = LQT.StatusBar
 
 local GetTime = GetTime
 
@@ -23,12 +25,15 @@ local HealthDynamicScale = Addon.util.HealthDynamicScale
 
 local PixelSizex2 = Addon.Templates.PixelSizex2
 local PixelSizeH2 = Addon.Templates.PixelSizeH2
+local PixelSize = Addon.Templates.PixelSize
 
 local IsRetail = WOW_PROJECT_ID == WOW_PROJECT_MAINLINE
 
 
-Addon.Templates.HealthBarScaled = Frame { LQT.UnitEventBase, PixelSizex2 } {
+Addon.Templates.HealthBarScaledMidnightBroke = Frame { LQT.UnitEventBase } {
     healthMax = 0,
+    scaleHealth = 1,
+    scaleWidth = 1,
 
     [Hook.SetEventUnit] = function(self, unit)
         self.unit = unit
@@ -70,7 +75,7 @@ Addon.Templates.HealthBarScaled = Frame { LQT.UnitEventBase, PixelSizex2 } {
         local width = self:GetWidth()
 
         if max ~= self.healthMax then
-            local scale = HealthDynamicScale(self.unit)
+            local scale = HealthDynamicScale(self.unit, self.scaleHealth) * self.scaleWidth
 
             self:SetWidth(4+100/2*scale)
 
@@ -93,19 +98,19 @@ Addon.Templates.HealthBarScaled = Frame { LQT.UnitEventBase, PixelSizex2 } {
         self:SetValue(UnitHealth(unit), self.healthMax)
     end,
 
-    Bar = Addon.Templates.BarShaped
+    Bar = Addon.Templates.BarShapedMidnightBroke
         :AllPoints()
-        :Texture 'Interface/AddOns/silver-ui/art/bar-shaded',
+        :Texture 'Interface/AddOns/SilverUI/art/bar-shaded',
 
     Shadow = Frame:AllPoints() { -- framebuffer children need a container
         Left = Texture { PixelSizeH2 }
             .RIGHT:CENTER()
-            :Texture 'Interface/AddOns/silver-ui/art/hp-sharp-shadow'
+            :Texture 'Interface/AddOns/SilverUI/art/hp-sharp-shadow'
             :Alpha(0.7),
 
         Right = Texture { PixelSizeH2 }
             .LEFT:CENTER()
-            :Texture 'Interface/AddOns/silver-ui/art/hp-sharp-shadow'
+            :Texture 'Interface/AddOns/SilverUI/art/hp-sharp-shadow'
             :Alpha(0.7),
     },
 

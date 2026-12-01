@@ -75,16 +75,16 @@ Addon.Templates.FrameHealthDiamond = Frame { LQT.UnitEventBase, Addon.Templates.
         :AllPoints(PARENT)
         -- .BOTTOMLEFT:BOTTOMLEFT()
         -- .BOTTOMRIGHT:BOTTOMRIGHT()
-        :Texture 'Interface/AddOns/silver-ui/art/diamond',
+        :Texture 'Interface/AddOns/SilverUI/art/diamond',
 
     Border = Texture
         :AllPoints(PARENT)
-        :Texture 'Interface/AddOns/silver-ui/art/diamond-bg'
+        :Texture 'Interface/AddOns/SilverUI/art/diamond-bg'
         :DrawLayer('BACKGROUND', 0),
 
     Background = Texture
         :AllPoints(PARENT)
-        :Texture 'Interface/AddOns/silver-ui/art/diamond'
+        :Texture 'Interface/AddOns/SilverUI/art/diamond'
         :VertexColor(0.2, 0.2, 0.2)
         :DrawLayer('BACKGROUND', 1),
 
@@ -92,20 +92,20 @@ Addon.Templates.FrameHealthDiamond = Frame { LQT.UnitEventBase, Addon.Templates.
         -- :AllPoints(PARENT)
         .BOTTOMLEFT:BOTTOMLEFT()
         .BOTTOMRIGHT:BOTTOMRIGHT()
-        :Texture 'Interface/AddOns/silver-ui/art/diamond'
+        :Texture 'Interface/AddOns/SilverUI/art/diamond'
         :VertexColor(1, 0, 0)
         :AddMaskTexture(PARENT.HealthClip),
 
     Target = Texture { Addon.Templates.PixelSizex2, Addon.Templates.PixelAnchor }
         .CENTER:CENTER(0, -2)
-        :Texture 'Interface/AddOns/silver-ui/art/diamond'
+        :Texture 'Interface/AddOns/SilverUI/art/diamond'
         :DrawLayer('BACKGROUND', -1)
         :Alpha(0.8)
         :Hide(),
 
     TargetBackground = Texture
         :AllPoints(PARENT.Target)
-        :Texture 'Interface/AddOns/silver-ui/art/diamond-bg'
+        :Texture 'Interface/AddOns/SilverUI/art/diamond-bg'
         :DrawLayer('BACKGROUND', -2)
         :Hide(),
 }

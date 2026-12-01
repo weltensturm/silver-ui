@@ -9,23 +9,34 @@ local Script = LQT.Script
 local UnitEvent = LQT.UnitEvent
 local SELF = LQT.SELF
 local Style = LQT.Style
+local Frame = LQT.Frame
+local StatusBar = LQT.StatusBar
 
 
-Addon.Units.Shield = Addon.Templates.BarShaped { LQT.UnitEventBase } {
+Addon.Units.Shield = Frame { LQT.UnitEventBase } {
     [Hook.SetEventUnit] = function(self, unit)
         self.unit = unit
         self:Update()
     end,
 
     Update = function(self)
-        self:SetValue(UnitGetTotalAbsorbs(self.unit), UnitHealthMax(self.unit))
+        if not self.unit then return end
+        self.Bar:SetMinMaxValues(0, UnitHealthMax(self.unit))
+        self.Bar:SetValue(UnitGetTotalAbsorbs(self.unit))
     end,
 
     [Script.OnSizeChanged] = SELF.Update,
     [UnitEvent.UNIT_ABSORB_AMOUNT_CHANGED] = SELF.Update,
 
-    ['.Bar'] = Style
-        :Texture 'Interface/AddOns/silver-ui/art/bar-absorb'
+    Bar = StatusBar
+        :AllPoints()
+        :StatusBarTexture 'Interface/AddOns/SilverUI/art/bar-absorb'
+        :MinMaxValues(0, 1)
+        :Value(0)
         -- :VertexColor(0.5, 0.5, 1, 0.8)
-        :BlendMode 'ADD'
+    {
+        function(self)
+            self:GetStatusBarTexture():SetBlendMode('ADD')
+        end
+    }
 }
