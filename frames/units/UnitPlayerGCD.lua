@@ -32,13 +32,15 @@ Addon.Units.GCD = Frame {
     gcdStart = 0,
     gcdDuration = 0,
 
-    inGcd = false,
+    gcdDuration = nil,
+    tryShowAt = nil,
     lastUpdate = 0,
 
     Bar = StatusBar
         :AllPoints()
         :StatusBarTexture 'Interface/CastingBar/UI-CastingBar-Spark'
         :StatusBarColor(1, 1, 1, 0)
+        :Hide()
     {
         Spark = Texture
             :Size(14, 28)
@@ -56,22 +58,44 @@ Addon.Units.GCD = Frame {
         if id then
             local cd = GetSpellCooldown(id)
             if cd and cd.isOnGCD then
-                self.inGcd = id
-                self.Bar:Show()
-                self.Bar:SetTimerDuration(C_Spell.GetSpellCooldownDuration(id, false))
+                self.gcdDuration = C_Spell.GetSpellCooldownDuration(id, false)
+                self.tryShowAt = GetTime() + 0.1
+
+                -- if self.nextMaybeGcd then
+                --     self.Bar:Show()
+                --     self.Bar:SetTimerDuration(C_Spell.GetSpellCooldownDuration(self.gcdDuration, false))
+                --     self.nextMaybeGcd = false
+                -- end
             end
         end
     end,
+
+    -- [Event.UNIT_SPELLCAST_SUCCEEDED] = function(self)
+    --     if self.gcdDuration then
+    --         self.Bar:Show()
+    --         self.Bar:SetTimerDuration(C_Spell.GetSpellCooldownDuration(self.gcdDuration, false))
+    --     else
+    --         self.nextMaybeGcd = true
+    --     end
+    -- end,
 
     Update = function(self)
         local casting = select(1, UnitCastingInfo('player')) or select(1, UnitChannelInfo('player'))
         if casting then
             self.Bar:Hide()
-        else
+            self.gcdDuration = nil
+        elseif self.gcdDuration and self.tryShowAt <= GetTime() then
+            self.tryShowAt = self.tryShowAt + 99999
+            self.Bar:Show()
+            self.Bar:SetTimerDuration(self.gcdDuration)
+
+            --[[
             local cd = GetSpellCooldown(self.inGcd)
             if not cd or not cd.isOnGCD then
                 self.Bar:Hide()
+                self.inGcd = false
             end
+            ]]
         end
     end,
 
@@ -81,7 +105,7 @@ Addon.Units.GCD = Frame {
 
     [Script.OnUpdate] = function(self)
         local time = GetTime()
-        if self.inGcd and self.lastUpdate + 0.01 < time then
+        if self.gcdDuration and self.lastUpdate + 0.01 < time then
             self.lastUpdate = time
             self:Update()
         end
