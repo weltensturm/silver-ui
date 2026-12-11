@@ -110,11 +110,10 @@ local StyleMinimapCluster = Style:Size(200, 200) {
     },
 
     ['.MinimapContainer > .Minimap, :Minimap'] = Style { AlphaHooks }
+        .CENTER:CENTER()
         :Size(195, 195)
         :MaskTexture 'Interface/AddOns/SilverUI/art/circle'
     {
-        IsRetail and Style.CENTER:CENTER() or Style.TOPRIGHT:TOPRIGHT(-20, -20),
-
         [Script.OnMouseWheel] = function(self, delta)
             if WOW_PROJECT_ID ~= WOW_PROJECT_MAINLINE then
                 self:SetZoom(math.max(self:GetZoom() + delta, 0))
@@ -147,156 +146,163 @@ local StyleMinimapCluster = Style:Size(200, 200) {
             ['@Texture'] = Style:Hide()
         },
 
-        BgOuter = Texture
-            .TOPLEFT:TOPLEFT(-1.5, 1.5)
-            .BOTTOMRIGHT:BOTTOMRIGHT(1.5, -1.5)
-            :Texture 'Interface/AddOns/SilverUI/art/circle'
-            :DrawLayer 'BACKGROUND'
-            :VertexColor(0, 0, 0, 1),
+        LQT = Frame:AllPoints():FrameLevel(0) {
 
-        Bg = Texture
-            .TOPLEFT:TOPLEFT(-1, 1)
-            .BOTTOMRIGHT:BOTTOMRIGHT(1, -1)
-            :Texture 'Interface/AddOns/SilverUI/art/circle'
-            :DrawLayer 'BACKGROUND'
-            :VertexColor(0.15, 0.1, 0.1, 0.8),
-
-        ShadowFrame = Frame
-            :FrameStrata 'BACKGROUND'
-            .TOPLEFT:TOPLEFT(-12, 12)
-            .BOTTOMRIGHT:BOTTOMRIGHT(12, -12)
-        {
-            Shadow30 = Texture
-                :AllPoints(PARENT)
-                :Texture('Interface/Masks/CircleMaskScalable')
+            BgOuter = Texture
+                .TOPLEFT:TOPLEFT(-1.5, 1.5)
+                .BOTTOMRIGHT:BOTTOMRIGHT(1.5, -1.5)
+                :Texture 'Interface/AddOns/SilverUI/art/circle'
                 :DrawLayer 'BACKGROUND'
-                :VertexColor(0,0,0, 0.3)
-                :Rotation(30),
-            Shadow45 = Texture
-                :AllPoints(PARENT)
-                :Texture('Interface/Masks/CircleMaskScalable')
+                :VertexColor(0, 0, 0, 1),
+
+            Bg = Texture
+                .TOPLEFT:TOPLEFT(-1, 1)
+                .BOTTOMRIGHT:BOTTOMRIGHT(1, -1)
+                :Texture 'Interface/AddOns/SilverUI/art/circle'
                 :DrawLayer 'BACKGROUND'
-                :VertexColor(0,0,0, 0.3)
-                :Rotation(45)
-        },
+                :VertexColor(0.15, 0.1, 0.1, 0.8),
 
-        ZoneBackgroundMask = MaskTexture
-            :Texture 'Interface/AddOns/SilverUI/art/circle'
-            .TOPLEFT:TOPLEFT(4+MAP_INSET_MASK, -4-MAP_INSET_MASK)
-            .BOTTOMRIGHT:BOTTOMRIGHT(-4-MAP_INSET_MASK, 4+MAP_INSET_MASK),
-
-        ZoneBackground = Texture
-            .TOPLEFT:TOPLEFT(0, -3+MAP_INSET)
-            .TOPRIGHT:TOPRIGHT(0, -3+MAP_INSET)
-            :Height(30)
-            :Texture 'Interface/Common/ShadowOverlay-Top'
-            :AddMaskTexture(PARENT.ZoneBackgroundMask),
-
-        ClockBackground = Texture
-            .BOTTOMLEFT:BOTTOMLEFT(0, 3-MAP_INSET)
-            .BOTTOMRIGHT:BOTTOMRIGHT(0, 3-MAP_INSET)
-            :Height(30)
-            :Texture 'Interface/Common/ShadowOverlay-Bottom'
-            :AddMaskTexture(PARENT.ZoneBackgroundMask),
-
-        XPBG = Cooldown
-            :DrawEdge(false)
-            .TOPLEFT:TOPLEFT(-3.5, 3.5)
-            .BOTTOMRIGHT:BOTTOMRIGHT(3.5, -3.5)
-            :Reverse(true)
-            :CooldownDuration(1)
-            :Rotation(math.rad(180*1.035))
-            :SwipeTexture 'Interface/AddOns/SilverUI/art/circle'
-            -- :SwipeColor(0.2, 1, 0.5, 1)
-            :SwipeColor(1, 1, 1, 1)
-            :FrameStrata('BACKGROUND', 1)
-            :HideCountdownNumbers(true)
-            :Pause()
-        {
-            [Event.PLAYER_XP_UPDATE] = function(self)
-                self:SetCooldown(GetTime() - UnitXP('player')/UnitXPMax('player')*0.964, 1)
-            end,
-            [Event.PLAYER_ENTERING_WORLD] = function(self)
-                self:SetCooldown(GetTime() - UnitXP('player')/UnitXPMax('player')*0.964, 1)
-            end,
-            [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
-                self:SetCooldown(GetTime() - 0.964, 1)
-            end,
-        },
-
-        XPanim = Cooldown
-            :DrawEdge(false)
-            .TOPLEFT:TOPLEFT(-3.5, 3.5)
-            .BOTTOMRIGHT:BOTTOMRIGHT(3.5, -3.5)
-            :Rotation(math.rad(180*1.035))
-            :SwipeTexture 'Interface/AddOns/SilverUI/art/circle'
-            :SwipeColor(0.3, 0.3, 0.3, 1)
-            :FrameStrata('BACKGROUND', 2)
-            :HideCountdownNumbers(true)
-            :Reverse(true)
-            :CooldownDuration(1)
-            :Pause()
-        {
-            progress = 0,
-            target = 1,
-            start = GetTime() - 9999,
-            [Event.PLAYER_XP_UPDATE] = function(self)
-                self.target = UnitXP('player')/math.max(UnitXPMax('player'), 1)
-                self.start = GetTime()
-            end,
-            [Event.ENABLE_XP_GAIN] = function(self)
-                self.progress = 0
-                self.target = UnitXP('player')/math.max(UnitXPMax('player'), 1)
-                self.start = GetTime() - 2.14
-            end,
-            [Script.OnUpdate] = function(self, dt)
-                if self.progress ~= self.target and GetTime() > self.start+3.14*2 then
-                    self.progress = math.min(self.progress + dt/5, self.target)
-                    self:SetCooldown(GetTime() - math.min(self.progress, 1)*0.965, 1)
-                    self:Pause()
-                end
-            end,
-            [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
-                self.progress = 0;
-            end
-        },
-
-        Level = Frame
-            .CENTER:BOTTOM(Minimap, 0, -MAP_INSET)
-            :Size(25, 25)
-        {
-            [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
-                self.Text:SetText(new)
-            end,
-            Text = FontString
-                :Font('FONTS/FRIZQT__.ttf', 10, '')
-                .CENTER:BOTTOM(Minimap, 0, -MAP_INSET)
-                :Size(50, 50)
+            ShadowFrame = Frame
+                :FrameStrata 'BACKGROUND'
+                .TOPLEFT:TOPLEFT(-12, 12)
+                .BOTTOMRIGHT:BOTTOMRIGHT(12, -12)
             {
-                function(self)
-                    self:SetText(UnitLevel('player'))
+                Shadow30 = Texture
+                    :AllPoints(PARENT)
+                    :Texture('Interface/Masks/CircleMaskScalable')
+                    :DrawLayer 'BACKGROUND'
+                    :VertexColor(0,0,0, 0.3)
+                    :Rotation(30),
+                Shadow45 = Texture
+                    :AllPoints(PARENT)
+                    :Texture('Interface/Masks/CircleMaskScalable')
+                    :DrawLayer 'BACKGROUND'
+                    :VertexColor(0,0,0, 0.3)
+                    :Rotation(45)
+            },
+
+            ZoneBackgroundMask = MaskTexture
+                :Texture 'Interface/AddOns/SilverUI/art/circle'
+                .TOPLEFT:TOPLEFT(4+MAP_INSET_MASK, -4-MAP_INSET_MASK)
+                .BOTTOMRIGHT:BOTTOMRIGHT(-4-MAP_INSET_MASK, 4+MAP_INSET_MASK),
+
+            ZoneBackground = Texture
+                .TOPLEFT:TOPLEFT(0, -3+MAP_INSET)
+                .TOPRIGHT:TOPRIGHT(0, -3+MAP_INSET)
+                :Height(30)
+                :Texture 'Interface/Common/ShadowOverlay-Top'
+                :AddMaskTexture(PARENT.ZoneBackgroundMask),
+
+            ClockBackground = Texture
+                .BOTTOMLEFT:BOTTOMLEFT(0, 3-MAP_INSET)
+                .BOTTOMRIGHT:BOTTOMRIGHT(0, 3-MAP_INSET)
+                :Height(30)
+                :Texture 'Interface/Common/ShadowOverlay-Bottom'
+                :AddMaskTexture(PARENT.ZoneBackgroundMask),
+
+            XPBG = Cooldown
+                :DrawEdge(false)
+                .TOPLEFT:TOPLEFT(-3.5, 3.5)
+                .BOTTOMRIGHT:BOTTOMRIGHT(3.5, -3.5)
+                :Reverse(true)
+                :CooldownDuration(1)
+                :Rotation(math.rad(180*1.035))
+                :SwipeTexture 'Interface/AddOns/SilverUI/art/circle'
+                -- :SwipeColor(0.2, 1, 0.5, 1)
+                :SwipeColor(1, 1, 1, 1)
+                :FrameStrata('BACKGROUND', 1)
+                :HideCountdownNumbers(true)
+                :Pause()
+            {
+                SetFill = function(self, fill)
+                    self:SetCooldown(GetTime() - fill*0.964, 1)
+                end,
+                [Event.PLAYER_XP_UPDATE] = function(self)
+                    self:SetFill(UnitXP('player')/UnitXPMax('player'))
+                end,
+                [Event.PLAYER_ENTERING_WORLD] = function(self)
+                    self:SetFill(UnitXP('player')/UnitXPMax('player'))
+                end,
+                [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
+                    self:SetFill(0)
+                end,
+            },
+
+            XPanim = Cooldown
+                :DrawEdge(false)
+                .TOPLEFT:TOPLEFT(-3.5, 3.5)
+                .BOTTOMRIGHT:BOTTOMRIGHT(3.5, -3.5)
+                :Rotation(math.rad(180*1.035))
+                :SwipeTexture 'Interface/AddOns/SilverUI/art/circle'
+                :SwipeColor(0.3, 0.3, 0.3, 1)
+                :FrameStrata('BACKGROUND', 2)
+                :HideCountdownNumbers(true)
+                :Reverse(true)
+                :CooldownDuration(1)
+                :Pause()
+            {
+                progress = 0,
+                target = 1,
+                start = GetTime() - 9999,
+                [Event.PLAYER_XP_UPDATE] = function(self)
+                    self.target = UnitXP('player')/math.max(UnitXPMax('player'), 1)
+                    self.start = GetTime()
+                end,
+                [Event.ENABLE_XP_GAIN] = function(self)
+                    self.progress = 0
+                    self.target = UnitXP('player')/math.max(UnitXPMax('player'), 1)
+                    self.start = GetTime() - 2.14
+                end,
+                [Script.OnUpdate] = function(self, dt)
+                    if self.progress ~= self.target and GetTime() > self.start+3.14*2 then
+                        self.progress = math.min(self.progress + dt/5, self.target)
+                        self:SetCooldown(GetTime() - math.min(self.progress, 1)*0.965, 1)
+                        self:Pause()
+                    end
+                end,
+                [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
+                    self.progress = 0;
                 end
             },
-            BgFrame = Frame:FrameStrata 'BACKGROUND' {
-                Bg = Texture
-                    :Texture 'Interface/AddOns/SilverUI/art/circle'
-                    :Size(22, 22)
-                    .CENTER:BOTTOM(Minimap, 0, 3-MAP_INSET)
-                    :VertexColor(0, 0, 0, 0.5)
-            },
-            [Script.OnEnter] = function(self)
-                if GameTooltip:IsForbidden() then return end
-                GameTooltip:SetOwner(self, 'ANCHOR_LEFT')
-                local xp = UnitXP('player')
-                local xpNext = UnitXPMax('player')
-                GameTooltip:AddLine(xp .. '/' .. xpNext .. ' XP')
-                GameTooltip:Show()
-            end,
-            [Script.OnLeave] = function(self)
-                if GameTooltip:IsOwned(self) then
-                    GameTooltip:Hide()
-                end
-            end,
+
+            Level = Frame
+                .CENTER:BOTTOM(Minimap, 0, -MAP_INSET)
+                :Size(25, 25)
+            {
+                [Event.PLAYER_LEVEL_CHANGED] = function(self, old, new)
+                    self.Text:SetText(new)
+                end,
+                Text = FontString
+                    :Font('FONTS/FRIZQT__.ttf', 10, '')
+                    .CENTER:BOTTOM(Minimap, 0, -MAP_INSET)
+                    :Size(50, 50)
+                {
+                    function(self)
+                        self:SetText(UnitLevel('player'))
+                    end
+                },
+                BgFrame = Frame:FrameStrata 'BACKGROUND' {
+                    Bg = Texture
+                        :Texture 'Interface/AddOns/SilverUI/art/circle'
+                        :Size(22, 22)
+                        .CENTER:BOTTOM(Minimap, 0, 3-MAP_INSET)
+                        :VertexColor(0, 0, 0, 0.5)
+                },
+                [Script.OnEnter] = function(self)
+                    if GameTooltip:IsForbidden() then return end
+                    GameTooltip:SetOwner(self, 'ANCHOR_LEFT')
+                    local xp = UnitXP('player')
+                    local xpNext = UnitXPMax('player')
+                    GameTooltip:AddLine(xp .. '/' .. xpNext .. ' XP')
+                    GameTooltip:Show()
+                end,
+                [Script.OnLeave] = function(self)
+                    if GameTooltip:IsOwned(self) then
+                        GameTooltip:Hide()
+                    end
+                end,
+            }
+
         }
     }
 
