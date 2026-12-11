@@ -250,7 +250,7 @@ Module.FrameHealthWidthScaler = Frame { LQT.UnitEventBase } {
     Center = StatusBar { LQT.UnitEventBase }
         .TOP:TOP()
         .BOTTOM:BOTTOM()
-        :Width(150)
+        :Width(100)
         :StatusBarTexture('Interface/AddOns/SilverUI/art/full')
         :StatusBarColor(0, 0, 0, 0)
         :FillStyle(Enum.StatusBarFillStyle.Center)
@@ -270,7 +270,7 @@ Module.FrameHealthWidthScaler = Frame { LQT.UnitEventBase } {
         .LEFT:RIGHT(PARENT.R1:GetStatusBarTexture())
         :StatusBarTexture('Interface/AddOns/SilverUI/art/full')
         :StatusBarColor(0, 0, 0, 0)
-        :Size(50, 8)
+        :Size(100, 8)
         :MinMaxValues(0, 1)
         :Value(0)
     {},
@@ -288,7 +288,7 @@ Module.FrameHealthWidthScaler = Frame { LQT.UnitEventBase } {
         .RIGHT:LEFT(PARENT.L1:GetStatusBarTexture())
         :StatusBarTexture('Interface/AddOns/SilverUI/art/full')
         :StatusBarColor(0, 0, 0, 0)
-        :Size(50, 8)
+        :Size(100, 8)
         :FillStyle(Enum.StatusBarFillStyle.Reverse)
         :MinMaxValues(0, 1)
         :Value(0)
@@ -316,14 +316,28 @@ Module.FrameHealthWidthScaler = Frame { LQT.UnitEventBase } {
     end,
 
     UpdatePlayerMaxHealth = function(self)
-        local scale = GetNumGroupMembers() + 2
-        local pmax = UnitHealthMax('player') * scale
+        local group_members = GetNumGroupMembers()
+        local downscale = 2
+        if group_members > 1 then
+            downscale = 1.5 + group_members/2
+        end
+
+        local levelPlayer = UnitLevel('player')
+        local levelUnit = UnitLevel(self.unit)
+        local levelScale = math.min(math.max(levelPlayer - levelUnit, -5), 5)
+        self.dbgLevelScale = levelScale
+        downscale = downscale * math.pow(1.05, levelScale)
+        self.dbgDowncale = downscale
+
+        local pmax = UnitHealthMax('player') * downscale
         self.Center:SetMinMaxValues(-50, pmax)
         self.R1:SetMinMaxValues(0, pmax*10)
         self.L1:SetMinMaxValues(0, pmax*10)
         self.R2:SetMinMaxValues(0, pmax*1000)
         self.L2:SetMinMaxValues(0, pmax*1000)
     end,
+
+    [Event.GROUP_ROSTER_UPDATE] = SELF.UpdatePlayerMaxHealth,
 
     [Event.UNIT_MAXHEALTH] = function(self, unit)
         if unit == 'player' then
@@ -335,7 +349,9 @@ Module.FrameHealthWidthScaler = Frame { LQT.UnitEventBase } {
 }
 
 
-local HealthBar = Frame { LQT.UnitEventBase, PixelSizex2 } {
+local HealthBar = Frame { LQT.UnitEventBase }
+    :RoundLayoutToNearestPixel(true)
+{
     SetShape = function(self, texture, valueShape, curveType)
         self.Bar:SetStatusBarTexture(texture)
         self.Loss:SetStatusBarTexture('Interface/AddOns/SilverUI/art/full')
@@ -637,6 +653,12 @@ Module.PowerBar = StatusBar { LQT.UnitEventBase }
     :MinMaxValues(0, 1)
 {
     maskAspect = 4096 / 64,
+    maskHeight = 0,
+
+    SetMaskHeight = function(self, height)
+        self.maskHeight = height
+        self:UpdateAspect()
+    end,
 
     [Override.SetHeight] = function(self, fn, height)
         fn(self, height)
@@ -659,12 +681,10 @@ Module.PowerBar = StatusBar { LQT.UnitEventBase }
     end,
 
     MaskLeft = MaskTexture
-        .TOP:TOP()
         .BOTTOM:BOTTOM()
         :Texture 'Interface/AddOns/SilverUI/art/nameplate-hp-rounded-mask',
 
     MaskRight = MaskTexture
-        .TOP:TOP()
         .BOTTOM:BOTTOM()
         :Texture 'Interface/AddOns/SilverUI/art/nameplate-hp-rounded-mask',
 
@@ -672,8 +692,8 @@ Module.PowerBar = StatusBar { LQT.UnitEventBase }
         assert(self.nonsecretHeight)
         local h = self.nonsecretHeight
         local aspectWidth = math.max(0.01, h) * self.maskAspect
-        self.MaskLeft:SetWidth(aspectWidth)
-        self.MaskRight:SetWidth(aspectWidth)
+        self.MaskLeft:SetSize(aspectWidth, self.maskHeight)
+        self.MaskRight:SetSize(aspectWidth, self.maskHeight)
         self.endcapWidth = h/2
     end,
     [Script.OnSizeChanged] = SELF.UpdateAspect,
@@ -860,9 +880,10 @@ Module.StyleNameplate = Style {
 
             Power = Module.PowerBar
                 :RoundLayoutToNearestPixel(true)
-                .TOPLEFT:BOTTOMLEFT(PARENT.Health.Bar, 0, 0.5)
-                .TOPRIGHT:BOTTOMRIGHT(PARENT.Health.Bar, 0, 0.5)
-                :Height(3)
+                :AllPoints(PARENT.Health.Bar)
+                :Height(8) -- for nonsecretHeight, same as health bar height
+                :MaskHeight(3)
+                :FrameLevel(5)
             {
                 [CfgPowerBarTexture] = function(self, value)
                     self:SetStatusBarTexture(value)
