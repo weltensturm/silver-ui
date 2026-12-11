@@ -151,9 +151,12 @@ local Aura = Style
         :TexCoord(0.1, 0.9, 0.1, 0.9),
     Cooldown = Cooldown
         .CENTER:CENTER()
+        :Size(20, 20)
         :DrawBling(false)
+        :SwipeColor(1, 1, 1, 0)
         :HideCountdownNumbers(true)
         :DrawEdge(true)
+        :EdgeTexture 'Interface/AddOns/SilverUI/art/edge'
         :Reverse(true),
     Stacks = FontString
         .BOTTOMRIGHT:BOTTOMRIGHT(1.5, -1)
